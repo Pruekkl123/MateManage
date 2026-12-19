@@ -286,24 +286,71 @@
             margin-bottom: 10px;
         }
 
-        /* สไตล์กล่องสรุปภาพรวม */
-        .summary-box {
-            background: #f0fdf4;
-            border: 1.5px solid #bbf7d0;
-            padding: 16px;
-            border-radius: 16px;
-            margin-bottom: 16px;
+        /* Modal Popup สำหรับแสดงสรุปหน้าที่ */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+            box-sizing: border-box;
         }
-        .summary-title {
+
+        .modal-card {
+            background: #fff;
+            width: 100%;
+            max-width: 400px;
+            padding: 24px;
+            border-radius: 20px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            animation: fadeIn 0.2s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .modal-title {
+            font-size: 18px;
             font-weight: 700;
-            color: #166534;
-            margin-bottom: 8px;
-            font-size: 15px;
+            color: var(--text-main);
+            margin-bottom: 16px;
+            text-align: center;
         }
-        .summary-item {
+
+        .modal-content {
+            max-height: 250px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .summary-row {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+
+        .summary-name {
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 2px;
+        }
+
+        .summary-tasks {
+            color: var(--text-muted);
             font-size: 13px;
-            color: #14532d;
-            margin-bottom: 4px;
         }
     </style>
 </head>
@@ -375,12 +422,9 @@
         </div>
 
         <button class="btn-action" onclick="addTask()">เพิ่มภารกิจใหม่</button>
-        <button class="btn-action btn-info" onclick="toggleSummary()">📊 สรุปภารกิจตามสมาชิก</button>
+        <button class="btn-action btn-info" onclick="openSummaryModal()">📊 ดูคนที่ได้รับหน้าที่</button>
         <button class="btn-action btn-admin" onclick="showAdminPanel()">⚡ ตั้งค่าระบบ (Admin)</button>
         <button class="btn-action btn-signout" onclick="logoutOrg()">🚪 Sign Out (ออกจากระบบ)</button>
-
-        <!-- พื้นที่แสดงสรุปภารกิจ (ซ่อนไว้ก่อน) -->
-        <div id="summaryContainer" style="display: none; margin-top: 20px;"></div>
 
         <div class="divider"></div>
 
@@ -404,6 +448,17 @@
         <button class="btn-action btn-admin" onclick="saveAdminChanges()">บันทึกการเปลี่ยนแปลง</button>
         <button class="btn-action btn-secondary" onclick="backToTaskSection()">⬅️ กลับหน้าหลัก</button>
         <button class="btn-action btn-signout" onclick="logoutOrg()">🚪 Sign Out (ออกจากระบบ)</button>
+    </div>
+</div>
+
+<!-- Modal สำหรับแสดงสรุปหน้าที่ -->
+<div id="summaryModal" class="modal-overlay" style="display: none;">
+    <div class="modal-card">
+        <div class="modal-title">📊 สรุปหน้าที่ของสมาชิก</div>
+        <div id="modalContentList" class="modal-content">
+            <!-- ข้อมูลสรุปจะถูกใส่ตรงนี้ -->
+        </div>
+        <button class="btn-action" onclick="closeSummaryModal()">ปิดหน้าต่าง</button>
     </div>
 </div>
 
@@ -604,7 +659,6 @@
         locationInput.value = "";
         selectedCheckboxes.forEach(cb => cb.checked = false);
         checkEmptyState();
-        updateSummary(); // อัปเดตสรุปผล
     }
 
     function renderTask(task) {
@@ -653,7 +707,6 @@
         } else {
             tasks.forEach(task => renderTask(task));
         }
-        updateSummary();
     }
 
     function deleteTask(id) {
@@ -665,7 +718,6 @@
         if (li) li.remove();
 
         checkEmptyState();
-        updateSummary();
     }
 
     function showEmptyState() {
@@ -680,36 +732,38 @@
         }
     }
 
-    // ฟังก์ชันเปิด/ปิดกล่องสรุปภารกิจตามสมาชิก
-    function toggleSummary() {
-        const container = document.getElementById('summaryContainer');
-        if (container.style.display === 'none') {
-            container.style.display = 'block';
-            updateSummary();
-        } else {
-            container.style.display = 'none';
-        }
-    }
-
-    function updateSummary() {
-        const container = document.getElementById('summaryContainer');
+    // เปิด Modal ดูสรุปหน้าที่
+    function openSummaryModal() {
+        const modal = document.getElementById('summaryModal');
+        const contentList = document.getElementById('modalContentList');
         const tasks = JSON.parse(localStorage.getItem(`tasks_${currentOrg}`)) || [];
         const membersString = localStorage.getItem(`org_${currentOrg}_members`) || "";
         const members = membersString.split(',').map(m => m.trim()).filter(m => m !== "");
 
-        let html = `<div class="summary-box"><div class="summary-title">📊 สรุปภารกิจของสมาชิกแต่ละคน</div>`;
-
+        let html = "";
         if (members.length === 0) {
-            html += `<div class="summary-item">ยังไม่มีรายชื่อสมาชิก</div>`;
+            html = `<div style="text-align:center; color:var(--text-muted);">ยังไม่มีรายชื่อสมาชิกในระบบ</div>`;
         } else {
             members.forEach(member => {
-                // กรองงานที่สมาชิกคนนี้ได้รับผิดชอบ
                 const memberTasks = tasks.filter(t => t.assignees && t.assignees.includes(member));
-                html += `<div class="summary-item"><strong>👤 ${member}:</strong> ${memberTasks.length > 0 ? memberTasks.map(t => t.text).join(', ') : '<span style="color:#64748b;">ไม่มีภารกิจค้างอยู่</span>'}</div>`;
+                const taskNames = memberTasks.length > 0 ? memberTasks.map(t => t.text).join(', ') : 'ไม่มีภารกิจค้างอยู่';
+                
+                html += `
+                    <div class="summary-row">
+                        <div class="summary-name">👤 ${member}</div>
+                        <div class="summary-tasks">${taskNames}</div>
+                    </div>
+                `;
             });
         }
-        html += `</div>`;
-        container.innerHTML = html;
+
+        contentList.innerHTML = html;
+        modal.style.display = 'flex';
+    }
+
+    // ปิด Modal
+    function closeSummaryModal() {
+        document.getElementById('summaryModal').style.display = 'none';
     }
 </script>
 

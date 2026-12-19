@@ -3,14 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Family & Company Hub - Assigned By Edition</title>
+    <title>Family & Company Hub - Ultra Modern</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --primary: #6366f1;
-            --primary-hover: #4f46e5;
-            --primary-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-            --bg-color: #f1f5f9;
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --primary-light: #e0e7ff;
+            --primary-gradient: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            --bg-color: #f8fafc;
             --card-bg: #ffffff;
             --text-main: #0f172a;
             --text-muted: #64748b;
@@ -21,16 +22,16 @@
             --admin-color: #8b5cf6;
             --info-color: #0ea5e9;
             --warning-color: #f59e0b;
-            --radius-main: 24px;
-            --radius-element: 12px;
+            --radius-main: 28px;
+            --radius-element: 14px;
         }
 
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
-            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
             color: var(--text-main);
             margin: 0;
-            padding: 20px;
+            padding: 24px;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -39,31 +40,35 @@
 
         .container {
             width: 100%;
-            max-width: 680px;
+            max-width: 720px;
             background: var(--card-bg);
-            padding: 40px;
+            padding: 44px;
             border-radius: var(--radius-main);
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.08);
             box-sizing: border-box;
-            animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            animation: fadeInScale 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            border: 1px solid rgba(255, 255, 255, 0.8);
         }
 
-        @keyframes slideUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: translateY(16px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
         }
 
         .header {
             text-align: center;
-            margin-bottom: 28px;
+            margin-bottom: 32px;
         }
 
         .header h1 {
-            font-size: 30px;
+            font-size: 32px;
             font-weight: 800;
             color: var(--text-main);
-            margin: 0 0 6px 0;
-            letter-spacing: -0.5px;
+            margin: 0 0 8px 0;
+            letter-spacing: -0.8px;
+            background: linear-gradient(135deg, #1e293b 0%, #4f46e5 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
 
         .header p {
@@ -74,16 +79,17 @@
         }
 
         .form-group {
-            margin-bottom: 18px;
+            margin-bottom: 20px;
         }
 
         label {
             display: block;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 700;
-            color: var(--text-main);
-            margin-bottom: 6px;
-            letter-spacing: -0.2px;
+            color: #334155;
+            margin-bottom: 8px;
+            letter-spacing: 0.2px;
+            text-transform: uppercase;
         }
 
         input[type="text"], input[type="password"], input[type="date"], textarea, select {
@@ -104,52 +110,53 @@
             outline: none;
             border-color: var(--primary);
             background: #fff;
-            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12);
+            box-shadow: 0 0 0 5px rgba(79, 70, 229, 0.1);
         }
 
         textarea {
             resize: vertical;
-            min-height: 90px;
+            min-height: 100px;
         }
 
         input[type="file"] {
             font-size: 14px;
             color: var(--text-muted);
-            padding: 8px 0;
+            padding: 10px 0;
         }
 
         .checkbox-grid, .radio-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
             gap: 12px;
         }
 
         .checkbox-card, .radio-card {
             border: 2px solid var(--border-color);
             border-radius: var(--radius-element);
-            padding: 12px 16px;
+            padding: 14px 16px;
             cursor: pointer;
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 12px;
             font-size: 14px;
             font-weight: 600;
             transition: all 0.2s ease;
             background: #f8fafc;
+            color: #334155;
         }
 
         .checkbox-card input, .radio-card input {
             accent-color: var(--primary);
-            width: 16px;
-            height: 16px;
+            width: 18px;
+            height: 18px;
             cursor: pointer;
         }
 
         .checkbox-card:has(input:checked), .radio-card:has(input:checked) {
             border-color: var(--primary);
-            background: #eef2ff;
+            background: var(--primary-light);
             color: var(--primary);
-            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.1);
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.12);
         }
 
         .btn-action {
@@ -157,21 +164,21 @@
             color: white;
             border: none;
             width: 100%;
-            padding: 15px;
+            padding: 16px;
             border-radius: var(--radius-element);
             font-size: 16px;
             font-weight: 700;
             font-family: inherit;
             cursor: pointer;
-            transition: all 0.2s ease, transform 0.1s ease;
-            margin-top: 10px;
-            box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+            transition: all 0.25s ease, transform 0.1s ease;
+            margin-top: 12px;
+            box-shadow: 0 10px 20px -5px rgba(79, 70, 229, 0.4);
         }
 
         .btn-action:hover {
-            opacity: 0.92;
-            transform: translateY(-1px);
-            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+            opacity: 0.95;
+            transform: translateY(-2px);
+            box-shadow: 0 14px 24px -5px rgba(79, 70, 229, 0.5);
         }
 
         .btn-action:active {
@@ -180,29 +187,31 @@
 
         .btn-admin {
             background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
-            box-shadow: 0 4px 14px rgba(139, 92, 246, 0.3);
+            box-shadow: 0 10px 20px -5px rgba(139, 92, 246, 0.4);
         }
 
         .btn-info {
             background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
-            box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
+            box-shadow: 0 10px 20px -5px rgba(14, 165, 233, 0.4);
         }
 
         .btn-warning {
             background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-            box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
+            box-shadow: 0 10px 20px -5px rgba(245, 158, 11, 0.4);
         }
 
         .btn-secondary {
-            background-color: #e2e8f0;
-            color: var(--text-muted);
+            background-color: #f1f5f9;
+            color: #475569;
             margin-top: 10px;
             box-shadow: none;
+            border: 2px solid var(--border-color);
         }
         .btn-secondary:hover {
-            background-color: #cbd5e1;
+            background-color: #e2e8f0;
             color: var(--text-main);
             box-shadow: none;
+            transform: none;
         }
 
         .btn-signout {
@@ -215,7 +224,8 @@
         .btn-signout:hover {
             background-color: var(--danger);
             color: white;
-            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
+            box-shadow: 0 10px 20px -5px rgba(239, 68, 68, 0.3);
+            transform: translateY(-2px);
         }
 
         .hint {
@@ -229,15 +239,15 @@
             display: inline-block;
             background: #ede9fe;
             color: #7c3aed;
-            padding: 6px 14px;
+            padding: 6px 16px;
             border-radius: 20px;
             font-size: 13px;
             font-weight: 800;
-            margin-bottom: 14px;
+            margin-bottom: 16px;
             letter-spacing: 0.5px;
         }
 
-        /* Modal Popup Modern */
+        /* Modal Popup Modern Glass */
         .modal-overlay {
             position: fixed;
             top: 0;
@@ -245,14 +255,14 @@
             width: 100%;
             height: 100%;
             background: rgba(15, 23, 42, 0.6);
-            backdrop-filter: blur(4px);
+            backdrop-filter: blur(8px);
             display: flex;
             justify-content: center;
             align-items: center;
             z-index: 1000;
-            padding: 20px;
+            padding: 24px;
             box-sizing: border-box;
-            animation: fadeIn 0.2s ease;
+            animation: fadeIn 0.25s ease;
         }
 
         @keyframes fadeIn {
@@ -263,60 +273,60 @@
         .modal-card {
             background: #fff;
             width: 100%;
-            max-width: 600px;
-            padding: 32px;
+            max-width: 640px;
+            padding: 36px;
             border-radius: var(--radius-main);
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-            animation: scaleUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            animation: scaleUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
             max-height: 90vh;
             overflow-y: auto;
         }
 
         @keyframes scaleUp {
-            from { opacity: 0; transform: scale(0.95); }
-            to { opacity: 1; transform: scale(1); }
+            from { opacity: 0; transform: scale(0.92) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
         }
 
         .modal-title {
-            font-size: 22px;
+            font-size: 24px;
             font-weight: 800;
             color: var(--text-main);
-            margin-bottom: 20px;
+            margin-bottom: 24px;
             text-align: center;
             letter-spacing: -0.5px;
         }
 
         .modal-content {
-            max-height: 320px;
+            max-height: 360px;
             overflow-y: auto;
-            margin-bottom: 20px;
+            margin-bottom: 24px;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 14px;
             padding-right: 4px;
         }
 
         .summary-row {
             background: #f8fafc;
             border: 2px solid var(--border-color);
-            padding: 16px;
+            padding: 18px;
             border-radius: var(--radius-element);
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 10px;
         }
 
         .summary-name {
-            font-weight: 700;
+            font-weight: 800;
             color: var(--primary);
-            font-size: 16px;
+            font-size: 17px;
         }
 
         .summary-task-item {
             background: #fff;
             border: 1px solid var(--border-color);
-            padding: 10px 14px;
-            border-radius: 8px;
+            padding: 12px 16px;
+            border-radius: 10px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -326,7 +336,7 @@
         .summary-task-details {
             display: flex;
             flex-direction: column;
-            gap: 2px;
+            gap: 3px;
         }
 
         .summary-task-title {
@@ -343,8 +353,8 @@
             background: #fee2e2;
             color: var(--danger);
             border: none;
-            padding: 6px 12px;
-            border-radius: 6px;
+            padding: 8px 14px;
+            border-radius: 8px;
             font-size: 12px;
             font-weight: 700;
             cursor: pointer;
@@ -354,34 +364,36 @@
         .badge-done:hover {
             background: var(--danger);
             color: white;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
         }
 
         .contract-item {
             background: #f8fafc;
             border: 2px solid var(--border-color);
-            padding: 16px;
+            padding: 18px;
             border-radius: var(--radius-element);
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 12px;
         }
 
         .contract-title {
-            font-weight: 700;
-            font-size: 16px;
+            font-weight: 800;
+            font-size: 17px;
             color: var(--text-main);
         }
 
         .contract-desc {
             font-size: 14px;
             color: var(--text-muted);
+            line-height: 1.5;
         }
 
         .contract-media {
             margin-top: 8px;
             max-width: 100%;
-            border-radius: 8px;
-            max-height: 220px;
+            border-radius: 10px;
+            max-height: 240px;
             object-fit: cover;
         }
     </style>
@@ -443,7 +455,7 @@
 
         <div class="form-group">
             <label>ผู้มอบหมายงาน (ใครเป็นคนสั่ง)</label>
-            <div id="assignerRadioContainer" class="radio-grid" style="margin-bottom: 8px;"></div>
+            <div id="assignerRadioContainer" class="radio-grid" style="margin-bottom: 10px;"></div>
             <input type="text" id="customAssignerInput" placeholder="หรือพิมพ์ชื่อผู้มอบหมายอื่นๆ...">
         </div>
 
@@ -505,23 +517,23 @@
     <div class="modal-card">
         <div class="modal-title">📜 สัญญาและข้อตกลง</div>
         
-        <div style="background: #f8fafc; border: 2px solid var(--border-color); padding: 16px; border-radius: var(--radius-element); margin-bottom: 20px;">
-            <div class="form-group" style="margin-bottom: 12px;">
+        <div style="background: #f8fafc; border: 2px solid var(--border-color); padding: 20px; border-radius: var(--radius-element); margin-bottom: 24px;">
+            <div class="form-group" style="margin-bottom: 14px;">
                 <label for="contractTitle">หัวข้อสัญญา / ข้อตกลง</label>
                 <input type="text" id="contractTitle" placeholder="เช่น กฎระเบียบในบ้าน, สัญญาจ้างงาน...">
             </div>
-            <div class="form-group" style="margin-bottom: 12px;">
+            <div class="form-group" style="margin-bottom: 14px;">
                 <label for="contractDesc">รายละเอียด</label>
                 <textarea id="contractDesc" placeholder="รายละเอียดข้อตกลง..."></textarea>
             </div>
-            <div class="form-group" style="margin-bottom: 12px;">
+            <div class="form-group" style="margin-bottom: 14px;">
                 <label for="contractFile">แนบรูปภาพ หรือ วิดีโอ</label>
                 <input type="file" id="contractFile" accept="image/*,video/*">
             </div>
-            <button class="btn-action" onclick="addContract()" style="margin-top: 4px;">✍️ บันทึกสัญญาใหม่</button>
+            <button class="btn-action" onclick="addContract()" style="margin-top: 6px;">✍️ บันทึกสัญญาใหม่</button>
         </div>
 
-        <div id="contractListContainer" class="modal-content" style="max-height: 250px;"></div>
+        <div id="contractListContainer" class="modal-content" style="max-height: 280px;"></div>
 
         <button class="btn-action btn-secondary" onclick="closeContractModal()">ปิดหน้าต่าง</button>
     </div>
@@ -684,7 +696,6 @@
         if (!membersString) return;
         const members = membersString.split(',').map(m => m.trim()).filter(m => m !== "");
         
-        // สร้าง Checkbox ผู้รับผิดชอบ
         members.forEach((member) => {
             const label = document.createElement('label');
             label.className = 'checkbox-card';
@@ -695,7 +706,6 @@
             checkboxContainer.appendChild(label);
         });
 
-        // สร้าง Radio ผู้มอบหมาย
         members.forEach((member, index) => {
             const label = document.createElement('label');
             label.className = 'radio-card';
@@ -718,12 +728,10 @@
         const dueDate = dueDateInput.value ? `📅 ${dueDateInput.value}` : '';
         const priority = document.querySelector('input[name="priority"]:checked').value;
         
-        // ดึงผู้มอบหมาย
         const customAssigner = customAssignerInput.value.trim();
         const selectedAssignerRadio = document.querySelector('input[name="assigner"]:checked');
         const assigner = customAssigner !== "" ? customAssigner : (selectedAssignerRadio ? selectedAssignerRadio.value : 'ไม่ระบุ');
 
-        // ดึงผู้รับผิดชอบ
         const selectedCheckboxes = document.querySelectorAll('input[name="assignee"]:checked');
         const assignees = Array.from(selectedCheckboxes).map(cb => cb.value);
 
@@ -774,7 +782,7 @@
 
         let html = "";
         if (members.length === 0) {
-            html = `<div style="text-align:center; color:var(--text-muted); padding: 15px;">ยังไม่มีรายชื่อสมาชิกในระบบ</div>`;
+            html = `<div style="text-align:center; color:var(--text-muted); padding: 20px;">ยังไม่มีรายชื่อสมาชิกในระบบ</div>`;
         } else {
             members.forEach(member => {
                 const memberTasks = tasks.filter(t => t.assignees && t.assignees.includes(member));
@@ -812,7 +820,6 @@
         document.getElementById('summaryModal').style.display = 'none';
     }
 
-    // --- ระบบสัญญา / ข้อตกลง ---
     function openContractModal() {
         document.getElementById('contractModal').style.display = 'flex';
         loadContracts();
@@ -867,7 +874,7 @@
         
         let html = "";
         if (contracts.length === 0) {
-            html = `<div style="text-align:center; color:var(--text-muted); padding: 15px;">ยังไม่มีสัญญาหรือข้อตกลง</div>`;
+            html = `<div style="text-align:center; color:var(--text-muted); padding: 20px;">ยังไม่มีสัญญาหรือข้อตกลง</div>`;
         } else {
             contracts.forEach(c => {
                 html += `

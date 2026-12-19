@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Family To-Do List</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f7f9fc;
+            color: #333;
+            margin: 0;
+            padding: 15px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            font-size: 22px;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+            color: #4a5568;
+            font-size: 14px;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 14px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        .radio-container {
+            display: flex;
+            gap: 10px;
+            background: #f1f5f9;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            flex-wrap: wrap;
+        }
+        .radio-container label {
+            font-weight: normal;
+            cursor: pointer;
+            margin-bottom: 0;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 14px;
+            flex: 1 1 40%;
+        }
+        button.btn-add {
+            background-color: #3182ce;
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        ul {
+            list-style: none;
+            padding: 0;
+            margin-top: 20px;
+        }
+        li {
+            background: #f8fafc;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 5px solid #3182ce;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        }
+        li.priority-high {
+            border-left-color: #e53e3e;
+            background: #fff5f5;
+        }
+        .task-details {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding-right: 10px;
+        }
+        .task-title {
+            font-size: 15px;
+            font-weight: bold;
+            color: #2d3748;
+        }
+        .task-meta {
+            font-size: 12px;
+            color: #718096;
+        }
+        .badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+        .badge-high { background: #fed7d7; color: #9b2c2c; }
+        .badge-normal { background: #e2e8f0; color: #4a5568; }
+        
+        button.btn-delete {
+            background: #feb2b2;
+            color: #9b2c2c;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏡 ภารกิจครอบครัว</h1>
+    
+    <div class="form-group">
+        <label for="taskInput">ชื่องาน / กิจกรรม:</label>
+        <input type="text" id="taskInput" placeholder="เช่น ซื้อของ, ล้างจาน...">
+    </div>
+
+    <div class="form-group">
+        <label>ผู้รับผิดชอบ:</label>
+        <div class="radio-container">
+            <label><input type="radio" name="assignee" value="คุณพ่อ" checked> คุณพ่อ</label>
+            <label><input type="radio" name="assignee" value="คุณแม่"> คุณแม่</label>
+            <label><input type="radio" name="assignee" value="ลูกๆ"> ลูกๆ</label>
+            <label><input type="radio" name="assignee" value="ทุกคน"> ทุกคน</label>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>ระดับความสำคัญ:</label>
+        <div class="radio-container">
+            <label><input type="radio" name="priority" value="ปกติ" checked> ปกติ</label>
+            <label><input type="radio" name="priority" value="ด่วน!"> ด่วน!</label>
+        </div>
+    </div>
+
+    <button class="btn-add" onclick="addTask()">เพิ่มภารกิจ</button>
+
+    <ul id="taskList"></ul>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', loadTasks);
+
+    function addTask() {
+        const taskInput = document.getElementById('taskInput');
+        const taskText = taskInput.value.trim();
+        const assignee = document.querySelector('input[name="assignee"]:checked').value;
+        const priority = document.querySelector('input[name="priority"]:checked').value;
+
+        if (taskText === "") {
+            alert("กรุณากรอกชื่องานก่อนครับ");
+            return;
+        }
+
+        const task = { text: taskText, assignee: assignee, priority: priority, id: Date.now() };
+        saveTaskToLocalStorage(task);
+        renderTask(task);
+        taskInput.value = "";
+    }
+
+    function renderTask(task) {
+        const taskList = document.getElementById('taskList');
+        const li = document.createElement('li');
+        li.setAttribute('data-id', task.id);
+        
+        if (task.priority === 'ด่วน!') {
+            li.classList.add('priority-high');
+        }
+
+        const badgeClass = task.priority === 'ด่วน!' ? 'badge-high' : 'badge-normal';
+
+        li.innerHTML = `
+            <div class="task-details">
+                <span class="task-title">${task.text}</span>
+                <span class="task-meta">${task.assignee} | <span class="badge ${badgeClass}">${task.priority}</span></span>
+            </div>
+            <button class="btn-delete" onclick="deleteTask(${task.id})">เสร็จ</button>
+        `;
+        taskList.appendChild(li);
+    }
+
+    function saveTaskToLocalStorage(task) {
+        let tasks = JSON.parse(localStorage.getItem('familyTasksMobile')) || [];
+        tasks.push(task);
+        localStorage.setItem('familyTasksMobile', JSON.stringify(tasks));
+    }
+
+    function loadTasks() {
+        let tasks = JSON.parse(localStorage.getItem('familyTasksMobile')) || [];
+        tasks.forEach(task => renderTask(task));
+    }
+
+    function deleteTask(id) {
+        let tasks = JSON.parse(localStorage.getItem('familyTasksMobile')) || [];
+        tasks = tasks.filter(task => task.id !== id);
+        localStorage.setItem('familyTasksMobile', JSON.stringify(tasks));
+        const li = document.querySelector(`li[data-id='${id}']`);
+        if (li) li.remove();
+    }
+</script>
+
+</body>
+</html>

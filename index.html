@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Family Hub - Admin & Member Portal</title>
+    <title>Family Hub - Multi-Assignee Portal</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -90,13 +90,13 @@
             box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
         }
 
-        .radio-grid {
+        .checkbox-grid, .radio-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 10px;
         }
 
-        .radio-card {
+        .checkbox-card, .radio-card {
             border: 1.5px solid var(--border-color);
             border-radius: 12px;
             padding: 10px 14px;
@@ -110,12 +110,12 @@
             background: #fff;
         }
 
-        .radio-card input {
+        .checkbox-card input, .radio-card input {
             accent-color: var(--primary);
             cursor: pointer;
         }
 
-        .radio-card:has(input:checked) {
+        .checkbox-card:has(input:checked), .radio-card:has(input:checked) {
             border-color: var(--primary);
             background: #eef2ff;
             color: var(--primary);
@@ -179,7 +179,7 @@
             display: flex;
             flex-direction: column;
             gap: 10px;
-            max-height: 250px;
+            max-height: 280px;
             overflow-y: auto;
         }
 
@@ -215,6 +215,7 @@
             font-size: 12px;
             color: var(--text-muted);
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             gap: 8px;
         }
@@ -273,16 +274,16 @@
         <p id="subTitle">ระบบจัดการภารกิจอัจฉริยะ</p>
     </div>
 
-    <!-- ส่วนที่ 1: หน้าตั้งค่าเริ่มต้น (ถ้ายังไม่เคยสร้าง) -->
+    <!-- ส่วนที่ 1: หน้าตั้งค่าเริ่มต้น -->
     <div id="setupSection" style="display: none;">
         <div class="form-group">
-            <label for="setupCode">ตั้งค่า Mate Code (รหัสลับผู้สร้าง)</label>
+            <label for="setupCode">ตั้งค่า Mate Code (รหัสผ่านผู้สร้าง)</label>
             <input type="password" id="setupCode" placeholder="เช่น 1234 หรือรหัสบ้านคุณ">
         </div>
         <div class="form-group">
             <label for="setupMembers">รายชื่อผู้รับผิดชอบ / บทบาท</label>
             <input type="text" id="setupMembers" placeholder="พิมพ์ชื่อคั่นด้วยจุลภาค เช่น คุณพ่อ,คุณแม่,น้องพรีม">
-            <div class="hint">💡 ผู้สร้างจะเป็น Admin ควบคุมระบบและจัดการรายชื่อได้</div>
+            <div class="hint">💡 สามารถเลือกผู้รับผิดชอบหลายคนพร้อมกันได้ตอนเพิ่มงาน</div>
         </div>
         <button class="btn-action btn-admin" onclick="saveSetup()">สร้างระบบบ้าน / บริษัท</button>
     </div>
@@ -291,13 +292,18 @@
     <div id="taskSection" style="display: none;">
         <div class="form-group">
             <label for="taskInput">ชื่องาน / ภารกิจ</label>
-            <input type="text" id="taskInput" placeholder="เช่น ล้างจาน, ซื้อของเข้าบ้าน...">
+            <input type="text" id="taskInput" placeholder="เช่น ซื้อของเข้าบ้าน, ประชุมทีม...">
         </div>
 
         <div class="form-group">
-            <label>เลือกบทบาทของคุณ</label>
-            <div id="memberRadioContainer" class="radio-grid">
-                <!-- ดึงรายชื่อจากผู้สร้างมาแสดงอัตโนมัติ -->
+            <label for="locationInput">สถานที่ (Location)</label>
+            <input type="text" id="locationInput" placeholder="เช่น ซูเปอร์มาร์เก็ต, ห้องประชุมชั้น 2">
+        </div>
+
+        <div class="form-group">
+            <label>เลือกผู้รับผิดชอบ (เลือกได้มากกว่า 1 คน)</label>
+            <div id="memberCheckboxContainer" class="checkbox-grid">
+                <!-- ดึงรายชื่อมาแสดงเป็น Checkbox อัตโนมัติ -->
             </div>
         </div>
 
@@ -339,7 +345,7 @@
         </div>
         <div class="form-group">
             <label for="adminEditMembers">แก้ไขรายชื่อสมาชิก / บทบาท</label>
-            <input type="text" id="adminEditMembers" placeholder="เช่น คุณพ่อ,คุณแม่,น้องพรีม,พี่ 1">
+            <input type="text" id="adminEditMembers" placeholder="เช่น คุณพ่อ,คุณแม่,น้องพรีม">
             <div class="hint">⚠️ คั่นด้วยจุลภาค (,) รายชื่อจะอัปเดตให้ทุกคนทันที</div>
         </div>
         <button class="btn-action btn-admin" onclick="saveAdminChanges()">บันทึกการเปลี่ยนแปลง</button>
@@ -370,8 +376,8 @@
             setupSection.style.display = 'none';
             adminSection.style.display = 'none';
             taskSection.style.display = 'block';
-            subTitle.textContent = 'เลือกบทบาทและเพิ่มภารกิจได้เลย';
-            renderMemberRadios(savedMembers);
+            subTitle.textContent = 'เลือกผู้รับผิดชอบและเพิ่มภารกิจได้เลย';
+            renderMemberCheckboxes(savedMembers);
             loadTasks();
         }
     }
@@ -401,7 +407,6 @@
             document.getElementById('adminSection').style.display = 'block';
             document.getElementById('subTitle').textContent = 'หน้าจอควบคุมสำหรับผู้สร้างระบบ';
             
-            // โหลดข้อมูลเดิมใส่ช่องแก้ไข
             document.getElementById('adminEditMembers').value = localStorage.getItem('appMembers');
             document.getElementById('adminEditCode').value = "";
         } else {
@@ -433,17 +438,17 @@
         checkAppSetup();
     }
 
-    function renderMemberRadios(membersString) {
-        const container = document.getElementById('memberRadioContainer');
+    function renderMemberCheckboxes(membersString) {
+        const container = document.getElementById('memberCheckboxContainer');
         container.innerHTML = "";
         
         const members = membersString.split(',').map(m => m.trim()).filter(m => m !== "");
         
-        members.forEach((member, index) => {
+        members.forEach((member) => {
             const label = document.createElement('label');
-            label.className = 'radio-card';
+            label.className = 'checkbox-card';
             label.innerHTML = `
-                <input type="radio" name="assignee" value="${member}" ${index === 0 ? 'checked' : ''}>
+                <input type="checkbox" name="assignee" value="${member}">
                 ${member}
             `;
             container.appendChild(label);
@@ -452,17 +457,20 @@
 
     function addTask() {
         const taskInput = document.getElementById('taskInput');
+        const locationInput = document.getElementById('locationInput');
         const mateCodeInput = document.getElementById('mateCodeInput');
         
         const taskText = taskInput.value.trim();
+        const locationText = locationInput.value.trim() || 'ไม่ระบุสถานที่';
         const code = mateCodeInput.value.trim();
         const priority = document.querySelector('input[name="priority"]:checked').value;
         
-        const selectedAssigneeEl = document.querySelector('input[name="assignee"]:checked');
-        const assignee = selectedAssigneeEl ? selectedAssigneeEl.value : "";
+        // ดึงรายชื่อคนที่ถูกติ๊กเลือก (Checkbox) ทั้งหมด
+        const selectedCheckboxes = document.querySelectorAll('input[name="assignee"]:checked');
+        const assignees = Array.from(selectedCheckboxes).map(cb => cb.value);
 
-        if (taskText === "" || code === "" || !assignee) {
-            alert("กรุณากรอกข้อมูลและเลือกผู้รับผิดชอบให้ครบถ้วนครับ");
+        if (taskText === "" || code === "" || assignees.length === 0) {
+            alert("กรุณากรอกชื่องาน รหัส Mate Code และเลือกผู้รับผิดชอบอย่างน้อย 1 คนครับ");
             return;
         }
 
@@ -474,7 +482,8 @@
 
         const task = { 
             text: taskText, 
-            assignee: assignee, 
+            location: locationText,
+            assignees: assignees, // บันทึกเป็น Array ของชื่อผู้รับผิดชอบ
             priority: priority, 
             id: Date.now() 
         };
@@ -482,8 +491,11 @@
         saveTaskToLocalStorage(task);
         renderTask(task);
 
+        // ล้างค่าฟอร์ม
         taskInput.value = "";
+        locationInput.value = "";
         mateCodeInput.value = "";
+        selectedCheckboxes.forEach(cb => cb.checked = false);
         checkEmptyState();
     }
 
@@ -501,12 +513,14 @@
         }
 
         const badgeClass = task.priority === 'ด่วน!' ? 'badge-high' : 'badge-normal';
+        const assigneeText = task.assignees ? task.assignees.join(', ') : (task.assignee || 'ไม่ระบุ');
 
         li.innerHTML = `
             <div class="task-info">
                 <span class="task-title">${task.text}</span>
                 <div class="task-meta">
-                    <span>👤 ${task.assignee}</span>
+                    <span>📍 ${task.location}</span>
+                    <span>👤 ${assigneeText}</span>
                     <span class="badge ${badgeClass}">${task.priority}</span>
                 </div>
             </div>
@@ -516,13 +530,13 @@
     }
 
     function saveTaskToLocalStorage(task) {
-        let tasks = JSON.parse(localStorage.getItem('familyTasksApp')) || [];
+        let tasks = JSON.parse(localStorage.getItem('familyTasksMultiAssign')) || [];
         tasks.push(task);
-        localStorage.setItem('familyTasksApp', JSON.stringify(tasks));
+        localStorage.setItem('familyTasksMultiAssign', JSON.stringify(tasks));
     }
 
     function loadTasks() {
-        let tasks = JSON.parse(localStorage.getItem('familyTasksApp')) || [];
+        let tasks = JSON.parse(localStorage.getItem('familyTasksMultiAssign')) || [];
         const taskList = document.getElementById('taskList');
         taskList.innerHTML = "";
         
@@ -534,9 +548,9 @@
     }
 
     function deleteTask(id) {
-        let tasks = JSON.parse(localStorage.getItem('familyTasksApp')) || [];
+        let tasks = JSON.parse(localStorage.getItem('familyTasksMultiAssign')) || [];
         tasks = tasks.filter(task => task.id !== id);
-        localStorage.setItem('familyTasksApp', JSON.stringify(tasks));
+        localStorage.setItem('familyTasksMultiAssign', JSON.stringify(tasks));
         
         const li = document.querySelector(`li[data-id='${id}']`);
         if (li) li.remove();
@@ -550,7 +564,7 @@
     }
 
     function checkEmptyState() {
-        let tasks = JSON.parse(localStorage.getItem('familyTasksApp')) || [];
+        let tasks = JSON.parse(localStorage.getItem('familyTasksMultiAssign')) || [];
         if (tasks.length === 0) {
             showEmptyState();
         }

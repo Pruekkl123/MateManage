@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Family Hub - Multi-Assignee Portal</title>
+    <title>Family & Company Hub</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -179,7 +179,7 @@
             display: flex;
             flex-direction: column;
             gap: 10px;
-            max-height: 280px;
+            max-height: 250px;
             overflow-y: auto;
         }
 
@@ -270,25 +270,41 @@
 
 <div class="container">
     <div class="header">
-        <h1>🏡 Family Hub</h1>
+        <h1 id="mainTitle">🏡 Hub Manager</h1>
         <p id="subTitle">ระบบจัดการภารกิจอัจฉริยะ</p>
     </div>
 
-    <!-- ส่วนที่ 1: หน้าตั้งค่าเริ่มต้น -->
-    <div id="setupSection" style="display: none;">
+    <!-- ส่วนที่ 1: หน้าเลือกบ้าน / บริษัท -->
+    <div id="selectOrgSection">
         <div class="form-group">
-            <label for="setupCode">ตั้งค่า Mate Code (รหัสผ่านผู้สร้าง)</label>
-            <input type="password" id="setupCode" placeholder="เช่น 1234 หรือรหัสบ้านคุณ">
+            <label for="orgInput">ชื่อบ้าน หรือ บริษัทของคุณ</label>
+            <input type="text" id="orgInput" placeholder="เช่น บ้านสุขสันต์, บริษัท ABC...">
         </div>
-        <div class="form-group">
-            <label for="setupMembers">รายชื่อผู้รับผิดชอบ / บทบาท</label>
-            <input type="text" id="setupMembers" placeholder="พิมพ์ชื่อคั่นด้วยจุลภาค เช่น คุณพ่อ,คุณแม่,น้องพรีม">
-            <div class="hint">💡 สามารถเลือกผู้รับผิดชอบหลายคนพร้อมกันได้ตอนเพิ่มงาน</div>
-        </div>
-        <button class="btn-action btn-admin" onclick="saveSetup()">สร้างระบบบ้าน / บริษัท</button>
+        <button class="btn-action" onclick="proceedToVerify()">ดำเนินการต่อ</button>
     </div>
 
-    <!-- ส่วนที่ 2: หน้าหลักสำหรับสมาชิกทั่วไป -->
+    <!-- ส่วนที่ 2: หน้า Verify Mate Code -->
+    <div id="verifySection" style="display: none;">
+        <div class="form-group">
+            <label id="verifyLabel">กรอก Mate Code สำหรับเข้าใช้งาน</label>
+            <input type="password" id="verifyCodeInput" placeholder="รหัสผ่านบ้าน / บริษัท">
+        </div>
+        <button class="btn-action" onclick="verifyMateCode()">🔓 เข้าสู่ระบบ</button>
+        <button class="btn-action btn-secondary" onclick="backToSelectOrg()">⬅️ เปลี่ยนบ้าน / บริษัท</button>
+    </div>
+
+    <!-- ส่วนที่ 3: หน้าตั้งค่าระบบครั้งแรก (กรณีบ้านนี้ยังไม่เคยสร้าง) -->
+    <div id="setupSection" style="display: none;">
+        <div class="form-group">
+            <label for="setupMembers">ตั้งค่ารายชื่อสมาชิก / บทบาท</label>
+            <input type="text" id="setupMembers" placeholder="พิมพ์ชื่อคั่นด้วยจุลภาค เช่น คุณพ่อ,คุณแม่,น้องพรีม">
+            <div class="hint">💡 กำหนดรายชื่อเพื่อให้สมาชิกเลือกตอนเพิ่มงาน</div>
+        </div>
+        <button class="btn-action btn-admin" onclick="saveNewOrgSetup()">สร้างระบบและเข้าใช้งาน</button>
+        <button class="btn-action btn-secondary" onclick="backToSelectOrg()">⬅️ ยกเลิก</button>
+    </div>
+
+    <!-- ส่วนที่ 4: หน้าหลักสำหรับจัดการภารกิจ -->
     <div id="taskSection" style="display: none;">
         <div class="form-group">
             <label for="taskInput">ชื่องาน / ภารกิจ</label>
@@ -301,15 +317,8 @@
         </div>
 
         <div class="form-group">
-            <label>เลือกผู้รับผิดชอบ (เลือกได้มากกว่า 1 คน)</label>
-            <div id="memberCheckboxContainer" class="checkbox-grid">
-                <!-- ดึงรายชื่อมาแสดงเป็น Checkbox อัตโนมัติ -->
-            </div>
-        </div>
-
-        <div class="form-group">
-            <label for="mateCodeInput">Mate Code (ยืนยันรหัส)</label>
-            <input type="password" id="mateCodeInput" placeholder="กรอกรหัส Mate Code">
+            <label>ผู้รับผิดชอบ (เลือกได้หลายคน)</label>
+            <div id="memberCheckboxContainer" class="checkbox-grid"></div>
         </div>
 
         <div class="form-group">
@@ -325,16 +334,15 @@
         </div>
 
         <button class="btn-action" onclick="addTask()">เพิ่มภารกิจใหม่</button>
-        <button class="btn-action btn-secondary" onclick="showAdminLogin()">👑 เข้าสู่หน้าผู้สร้าง (Admin)</button>
+        <button class="btn-action btn-admin" onclick="showAdminPanel()">⚡ ตั้งค่าระบบ (Admin)</button>
+        <button class="btn-action btn-secondary" onclick="logoutOrg()">🚪 ออกจากระบบ / สลับบ้าน</button>
 
         <div class="divider"></div>
 
-        <ul id="taskList">
-            <!-- รายการงานจะแสดงที่นี่ -->
-        </ul>
+        <ul id="taskList"></ul>
     </div>
 
-    <!-- ส่วนที่ 3: หน้าจอควบคุมของผู้สร้าง (Admin Dashboard) -->
+    <!-- ส่วนที่ 5: หน้า Admin Control Panel -->
     <div id="adminSection" style="display: none;">
         <div style="text-align: center;">
             <span class="admin-badge">⚡ ADMIN CONTROL PANEL</span>
@@ -346,7 +354,7 @@
         <div class="form-group">
             <label for="adminEditMembers">แก้ไขรายชื่อสมาชิก / บทบาท</label>
             <input type="text" id="adminEditMembers" placeholder="เช่น คุณพ่อ,คุณแม่,น้องพรีม">
-            <div class="hint">⚠️ คั่นด้วยจุลภาค (,) รายชื่อจะอัปเดตให้ทุกคนทันที</div>
+            <div class="hint">⚠️ คั่นด้วยจุลภาค (,)</div>
         </div>
         <button class="btn-action btn-admin" onclick="saveAdminChanges()">บันทึกการเปลี่ยนแปลง</button>
         <button class="btn-action btn-secondary" onclick="backToTaskSection()">⬅️ กลับหน้าหลัก</button>
@@ -354,60 +362,123 @@
 </div>
 
 <script>
+    let currentOrg = "";
+
     document.addEventListener('DOMContentLoaded', () => {
-        checkAppSetup();
+        checkSession();
     });
 
-    function checkAppSetup() {
-        const savedCode = localStorage.getItem('appMateCode');
-        const savedMembers = localStorage.getItem('appMembers');
-
-        const setupSection = document.getElementById('setupSection');
-        const taskSection = document.getElementById('taskSection');
-        const adminSection = document.getElementById('adminSection');
-        const subTitle = document.getElementById('subTitle');
-
-        if (!savedCode || !savedMembers) {
-            setupSection.style.display = 'block';
-            taskSection.style.display = 'none';
-            adminSection.style.display = 'none';
-            subTitle.textContent = 'สร้างรหัสและสมาชิกเพื่อเริ่มต้นใช้งานระบบ';
+    function checkSession() {
+        const loggedInOrg = localStorage.getItem('activeOrg');
+        if (loggedInOrg) {
+            currentOrg = loggedInOrg;
+            showTaskSection();
         } else {
-            setupSection.style.display = 'none';
-            adminSection.style.display = 'none';
-            taskSection.style.display = 'block';
-            subTitle.textContent = 'เลือกผู้รับผิดชอบและเพิ่มภารกิจได้เลย';
-            renderMemberCheckboxes(savedMembers);
-            loadTasks();
+            showSelectOrg();
         }
     }
 
-    function saveSetup() {
-        const code = document.getElementById('setupCode').value.trim();
-        const members = document.getElementById('setupMembers').value.trim();
+    function showSelectOrg() {
+        document.getElementById('selectOrgSection').style.display = 'block';
+        document.getElementById('verifySection').style.display = 'none';
+        document.getElementById('setupSection').style.display = 'none';
+        document.getElementById('taskSection').style.display = 'none';
+        document.getElementById('adminSection').style.display = 'none';
+        document.getElementById('subTitle').textContent = 'ระบบจัดการภารกิจอัจฉริยะ';
+    }
 
-        if (code === "" || members === "") {
-            alert("กรุณากรอก Mate Code และรายชื่อสมาชิกให้ครบถ้วนครับ");
+    function proceedToVerify() {
+        const orgName = document.getElementById('orgInput').value.trim();
+        if (orgName === "") {
+            alert("กรุณากรอกชื่อบ้านหรือบริษัทครับ");
+            return;
+        }
+        currentOrg = orgName;
+        
+        const savedCode = localStorage.getItem(`org_${currentOrg}_code`);
+        document.getElementById('selectOrgSection').style.display = 'none';
+
+        if (!savedCode) {
+            // ถ้ายังไม่เคยสร้าง ให้ไปหน้าตั้งค่ารหัสและสมาชิกใหม่
+            document.getElementById('setupSection').style.display = 'block';
+            document.getElementById('verifyLabel').textContent = `ตั้งค่ารหัสครั้งแรกสำหรับ: ${currentOrg}`;
+            document.getElementById('subTitle').textContent = 'สร้างรหัส Mate Code ประจำบ้าน/บริษัท';
+        } else {
+            // ถ้ามีรหัสแล้ว ให้กรอก Verify
+            document.getElementById('verifySection').style.display = 'block';
+            document.getElementById('verifyLabel').textContent = `กรอก Mate Code ของ: ${currentOrg}`;
+            document.getElementById('subTitle').textContent = 'ยืนยันรหัสผ่านเพื่อเข้าใช้งาน';
+        }
+    }
+
+    function backToSelectOrg() {
+        document.getElementById('orgInput').value = "";
+        showSelectOrg();
+    }
+
+    function saveNewOrgSetup() {
+        const members = document.getElementById('setupMembers').value.trim();
+        const code = prompt("🔑 ตั้งค่า Mate Code (รหัสผ่าน) สำหรับบ้าน/บริษัทนี้:");
+        
+        if (!code || members === "") {
+            alert("กรุณากรอกรหัสผ่านและรายชื่อสมาชิกให้ครบถ้วน");
             return;
         }
 
-        localStorage.setItem('appMateCode', code);
-        localStorage.setItem('appMembers', members);
-        alert("🎉 สร้างระบบสำเร็จ!");
-        checkAppSetup();
+        localStorage.setItem(`org_${currentOrg}_code`, code);
+        localStorage.setItem(`org_${currentOrg}_members`, members);
+        
+        alert("🎉 สร้างระบบสำเร็จ! เข้าสู่ระบบอัตโนมัติ");
+        localStorage.setItem('activeOrg', currentOrg);
+        showTaskSection();
     }
 
-    function showAdminLogin() {
-        const enteredCode = prompt("🔐 กรุณากรอก Mate Code ของผู้สร้างเพื่อเข้าหน้าควบคุม:");
+    function verifyMateCode() {
+        const inputCode = document.getElementById('verifyCodeInput').value.trim();
+        const savedCode = localStorage.getItem(`org_${currentOrg}_code`);
+
+        if (inputCode === savedCode) {
+            document.getElementById('verifyCodeInput').value = "";
+            localStorage.setItem('activeOrg', currentOrg);
+            showTaskSection();
+        } else {
+            alert("❌ Mate Code ไม่ถูกต้อง!");
+        }
+    }
+
+    function showTaskSection() {
+        document.getElementById('selectOrgSection').style.display = 'none';
+        document.getElementById('verifySection').style.display = 'none';
+        document.getElementById('setupSection').style.display = 'none';
+        document.getElementById('adminSection').style.display = 'none';
+        document.getElementById('taskSection').style.display = 'block';
+        
+        document.getElementById('mainTitle').textContent = `🏡 ${currentOrg}`;
+        document.getElementById('subTitle').textContent = 'จัดการภารกิจและมอบหมายงาน';
+
+        const savedMembers = localStorage.getItem(`org_${currentOrg}_members`);
+        renderMemberCheckboxes(savedMembers);
+        loadTasks();
+    }
+
+    function logoutOrg() {
+        localStorage.removeItem('activeOrg');
+        currentOrg = "";
+        document.getElementById('orgInput').value = "";
+        showSelectOrg();
+    }
+
+    function showAdminPanel() {
+        const enteredCode = prompt("🔐 กรุณากรอก Mate Code เพื่อเข้าหน้าตั้งค่า Admin:");
         if (enteredCode === null) return;
 
-        const savedCode = localStorage.getItem('appMateCode');
+        const savedCode = localStorage.getItem(`org_${currentOrg}_code`);
         if (enteredCode === savedCode) {
             document.getElementById('taskSection').style.display = 'none';
             document.getElementById('adminSection').style.display = 'block';
             document.getElementById('subTitle').textContent = 'หน้าจอควบคุมสำหรับผู้สร้างระบบ';
-            
-            document.getElementById('adminEditMembers').value = localStorage.getItem('appMembers');
+
+            document.getElementById('adminEditMembers').value = localStorage.getItem(`org_${currentOrg}_members`);
             document.getElementById('adminEditCode').value = "";
         } else {
             alert("❌ Mate Code ไม่ถูกต้อง!");
@@ -423,25 +494,26 @@
             return;
         }
 
-        localStorage.setItem('appMembers', newMembers);
+        localStorage.setItem(`org_${currentOrg}_members`, newMembers);
         if (newCode !== "") {
-            localStorage.setItem('appMateCode', newCode);
-            alert("🎉 อัปเดตรายชื่อและเปลี่ยนรหัส Mate Code เรียบร้อย!");
+            localStorage.setItem(`org_${currentOrg}_code`, newCode);
+            alert("🎉 อัปเดตข้อมูลและเปลี่ยนรหัสเรียบร้อย!");
         } else {
             alert("🎉 อัปเดตรายชื่อสมาชิกเรียบร้อย!");
         }
 
-        backToTaskSection();
+        showTaskSection();
     }
 
     function backToTaskSection() {
-        checkAppSetup();
+        showTaskSection();
     }
 
     function renderMemberCheckboxes(membersString) {
         const container = document.getElementById('memberCheckboxContainer');
         container.innerHTML = "";
         
+        if (!membersString) return;
         const members = membersString.split(',').map(m => m.trim()).filter(m => m !== "");
         
         members.forEach((member) => {
@@ -458,32 +530,23 @@
     function addTask() {
         const taskInput = document.getElementById('taskInput');
         const locationInput = document.getElementById('locationInput');
-        const mateCodeInput = document.getElementById('mateCodeInput');
         
         const taskText = taskInput.value.trim();
         const locationText = locationInput.value.trim() || 'ไม่ระบุสถานที่';
-        const code = mateCodeInput.value.trim();
         const priority = document.querySelector('input[name="priority"]:checked').value;
         
-        // ดึงรายชื่อคนที่ถูกติ๊กเลือก (Checkbox) ทั้งหมด
         const selectedCheckboxes = document.querySelectorAll('input[name="assignee"]:checked');
         const assignees = Array.from(selectedCheckboxes).map(cb => cb.value);
 
-        if (taskText === "" || code === "" || assignees.length === 0) {
-            alert("กรุณากรอกชื่องาน รหัส Mate Code และเลือกผู้รับผิดชอบอย่างน้อย 1 คนครับ");
-            return;
-        }
-
-        const savedCode = localStorage.getItem('appMateCode');
-        if (code !== savedCode) {
-            alert("❌ Mate Code ไม่ถูกต้อง!");
+        if (taskText === "" || assignees.length === 0) {
+            alert("กรุณากรอกชื่องานและเลือกผู้รับผิดชอบอย่างน้อย 1 คนครับ");
             return;
         }
 
         const task = { 
             text: taskText, 
             location: locationText,
-            assignees: assignees, // บันทึกเป็น Array ของชื่อผู้รับผิดชอบ
+            assignees: assignees, 
             priority: priority, 
             id: Date.now() 
         };
@@ -491,10 +554,8 @@
         saveTaskToLocalStorage(task);
         renderTask(task);
 
-        // ล้างค่าฟอร์ม
         taskInput.value = "";
         locationInput.value = "";
-        mateCodeInput.value = "";
         selectedCheckboxes.forEach(cb => cb.checked = false);
         checkEmptyState();
     }
@@ -513,7 +574,7 @@
         }
 
         const badgeClass = task.priority === 'ด่วน!' ? 'badge-high' : 'badge-normal';
-        const assigneeText = task.assignees ? task.assignees.join(', ') : (task.assignee || 'ไม่ระบุ');
+        const assigneeText = task.assignees ? task.assignees.join(', ') : 'ไม่ระบุ';
 
         li.innerHTML = `
             <div class="task-info">
@@ -530,13 +591,13 @@
     }
 
     function saveTaskToLocalStorage(task) {
-        let tasks = JSON.parse(localStorage.getItem('familyTasksMultiAssign')) || [];
+        let tasks = JSON.parse(localStorage.getItem(`tasks_${currentOrg}`)) || [];
         tasks.push(task);
-        localStorage.setItem('familyTasksMultiAssign', JSON.stringify(tasks));
+        localStorage.setItem(`tasks_${currentOrg}`, JSON.stringify(tasks));
     }
 
     function loadTasks() {
-        let tasks = JSON.parse(localStorage.getItem('familyTasksMultiAssign')) || [];
+        let tasks = JSON.parse(localStorage.getItem(`tasks_${currentOrg}`)) || [];
         const taskList = document.getElementById('taskList');
         taskList.innerHTML = "";
         
@@ -548,9 +609,9 @@
     }
 
     function deleteTask(id) {
-        let tasks = JSON.parse(localStorage.getItem('familyTasksMultiAssign')) || [];
+        let tasks = JSON.parse(localStorage.getItem(`tasks_${currentOrg}`)) || [];
         tasks = tasks.filter(task => task.id !== id);
-        localStorage.setItem('familyTasksMultiAssign', JSON.stringify(tasks));
+        localStorage.setItem(`tasks_${currentOrg}`, JSON.stringify(tasks));
         
         const li = document.querySelector(`li[data-id='${id}']`);
         if (li) li.remove();
@@ -564,7 +625,7 @@
     }
 
     function checkEmptyState() {
-        let tasks = JSON.parse(localStorage.getItem('familyTasksMultiAssign')) || [];
+        let tasks = JSON.parse(localStorage.getItem(`tasks_${currentOrg}`)) || [];
         if (tasks.length === 0) {
             showEmptyState();
         }

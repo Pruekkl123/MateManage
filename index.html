@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Family & Company Hub - Wide Edition</title>
+    <title>Family & Company Hub - Due Date Edition</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -39,7 +39,7 @@
 
         .container {
             width: 100%;
-            max-width: 680px; /* ขยายความกว้างเว็บให้กว้างขึ้น */
+            max-width: 680px;
             background: var(--card-bg);
             padding: 40px;
             border-radius: var(--radius-main);
@@ -86,7 +86,7 @@
             letter-spacing: -0.2px;
         }
 
-        input[type="text"], input[type="password"], textarea, select {
+        input[type="text"], input[type="password"], input[type="date"], textarea, select {
             width: 100%;
             padding: 14px 18px;
             border: 2px solid var(--border-color);
@@ -100,7 +100,7 @@
             color: var(--text-main);
         }
 
-        input[type="text"]:focus, input[type="password"]:focus, textarea:focus, select:focus {
+        input[type="text"]:focus, input[type="password"]:focus, input[type="date"]:focus, textarea:focus, select:focus {
             outline: none;
             border-color: var(--primary);
             background: #fff;
@@ -263,7 +263,7 @@
         .modal-card {
             background: #fff;
             width: 100%;
-            max-width: 600px; /* ขยายความกว้าง Modal ให้กว้างขึ้นด้วย */
+            max-width: 600px;
             padding: 32px;
             border-radius: var(--radius-main);
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
@@ -434,6 +434,11 @@
         <div class="form-group">
             <label for="locationInput">สถานที่ (Location)</label>
             <input type="text" id="locationInput" placeholder="เช่น ซูเปอร์มาร์เก็ต, ห้องประชุมชั้น 2">
+        </div>
+
+        <div class="form-group">
+            <label for="dueDateInput">วันที่กำหนดส่ง / วันที่ทำ (ไม่บังคับใส่)</label>
+            <input type="date" id="dueDateInput">
         </div>
 
         <div class="form-group">
@@ -684,9 +689,11 @@
     function addTask() {
         const taskInput = document.getElementById('taskInput');
         const locationInput = document.getElementById('locationInput');
+        const dueDateInput = document.getElementById('dueDateInput');
         
         const taskText = taskInput.value.trim();
         const locationText = locationInput.value.trim() || 'ไม่ระบุสถานที่';
+        const dueDate = dueDateInput.value ? `📅 ${dueDateInput.value}` : '';
         const priority = document.querySelector('input[name="priority"]:checked').value;
         
         const selectedCheckboxes = document.querySelectorAll('input[name="assignee"]:checked');
@@ -700,6 +707,7 @@
         const task = { 
             text: taskText, 
             location: locationText,
+            dueDate: dueDate,
             assignees: assignees, 
             priority: priority, 
             id: Date.now() 
@@ -709,6 +717,7 @@
 
         taskInput.value = "";
         locationInput.value = "";
+        dueDateInput.value = "";
         selectedCheckboxes.forEach(cb => cb.checked = false);
         alert("🎉 เพิ่มภารกิจสำเร็จ!");
     }
@@ -749,11 +758,12 @@
                     html += `<div style="color:var(--text-muted); font-size:14px; font-weight:500;">ไม่มีภารกิจค้างอยู่</div>`;
                 } else {
                     memberTasks.forEach(task => {
+                        const metaInfo = [task.dueDate, `📍 ${task.location}`, `🔥 ${task.priority}`].filter(Boolean).join(' | ');
                         html += `
                             <div class="summary-task-item">
                                 <div class="summary-task-details">
                                     <span class="summary-task-title">${task.text}</span>
-                                    <span class="summary-task-meta">📍 ${task.location} | 🔥 ${task.priority}</span>
+                                    <span class="summary-task-meta">${metaInfo}</span>
                                 </div>
                                 <button class="badge-done" onclick="deleteTask(${task.id})">เสร็จ</button>
                             </div>

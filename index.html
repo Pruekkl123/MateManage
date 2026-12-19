@@ -18,6 +18,7 @@
             --danger-bg: #fef2f2;
             --success: #22c55e;
             --admin-color: #8b5cf6;
+            --info-color: #0ea5e9;
         }
 
         body {
@@ -149,6 +150,14 @@
             background-color: #7c3aed;
         }
 
+        .btn-info {
+            background-color: var(--info-color);
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.25);
+        }
+        .btn-info:hover {
+            background-color: #0284c7;
+        }
+
         .btn-secondary {
             background-color: #f1f5f9;
             color: var(--text-muted);
@@ -158,6 +167,18 @@
         .btn-secondary:hover {
             background-color: #e2e8f0;
             color: var(--text-main);
+        }
+
+        .btn-signout {
+            background-color: #fef2f2;
+            color: var(--danger);
+            border: 1.5px solid #fecaca;
+            margin-top: 10px;
+            box-shadow: none;
+        }
+        .btn-signout:hover {
+            background-color: var(--danger);
+            color: white;
         }
 
         .hint {
@@ -264,6 +285,26 @@
             font-weight: 700;
             margin-bottom: 10px;
         }
+
+        /* สไตล์กล่องสรุปภาพรวม */
+        .summary-box {
+            background: #f0fdf4;
+            border: 1.5px solid #bbf7d0;
+            padding: 16px;
+            border-radius: 16px;
+            margin-bottom: 16px;
+        }
+        .summary-title {
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 8px;
+            font-size: 15px;
+        }
+        .summary-item {
+            font-size: 13px;
+            color: #14532d;
+            margin-bottom: 4px;
+        }
     </style>
 </head>
 <body>
@@ -274,7 +315,7 @@
         <p id="subTitle">ระบบจัดการภารกิจอัจฉริยะ</p>
     </div>
 
-    <!-- ส่วนที่ 1: หน้าเลือกบ้าน / บริษัท -->
+    <!-- 1: หน้าเลือกบ้าน / บริษัท -->
     <div id="selectOrgSection">
         <div class="form-group">
             <label for="orgInput">ชื่อบ้าน หรือ บริษัทของคุณ</label>
@@ -283,7 +324,7 @@
         <button class="btn-action" onclick="proceedToVerify()">ดำเนินการต่อ</button>
     </div>
 
-    <!-- ส่วนที่ 2: หน้า Verify Mate Code -->
+    <!-- 2: หน้า Verify Mate Code -->
     <div id="verifySection" style="display: none;">
         <div class="form-group">
             <label id="verifyLabel">กรอก Mate Code สำหรับเข้าใช้งาน</label>
@@ -293,7 +334,7 @@
         <button class="btn-action btn-secondary" onclick="backToSelectOrg()">⬅️ เปลี่ยนบ้าน / บริษัท</button>
     </div>
 
-    <!-- ส่วนที่ 3: หน้าตั้งค่าระบบครั้งแรก (กรณีบ้านนี้ยังไม่เคยสร้าง) -->
+    <!-- 3: หน้าตั้งค่าครั้งแรก -->
     <div id="setupSection" style="display: none;">
         <div class="form-group">
             <label for="setupMembers">ตั้งค่ารายชื่อสมาชิก / บทบาท</label>
@@ -304,7 +345,7 @@
         <button class="btn-action btn-secondary" onclick="backToSelectOrg()">⬅️ ยกเลิก</button>
     </div>
 
-    <!-- ส่วนที่ 4: หน้าหลักสำหรับจัดการภารกิจ -->
+    <!-- 4: หน้าจัดการภารกิจ -->
     <div id="taskSection" style="display: none;">
         <div class="form-group">
             <label for="taskInput">ชื่องาน / ภารกิจ</label>
@@ -334,15 +375,19 @@
         </div>
 
         <button class="btn-action" onclick="addTask()">เพิ่มภารกิจใหม่</button>
+        <button class="btn-action btn-info" onclick="toggleSummary()">📊 สรุปภารกิจตามสมาชิก</button>
         <button class="btn-action btn-admin" onclick="showAdminPanel()">⚡ ตั้งค่าระบบ (Admin)</button>
-        <button class="btn-action btn-secondary" onclick="logoutOrg()">🚪 ออกจากระบบ / สลับบ้าน</button>
+        <button class="btn-action btn-signout" onclick="logoutOrg()">🚪 Sign Out (ออกจากระบบ)</button>
+
+        <!-- พื้นที่แสดงสรุปภารกิจ (ซ่อนไว้ก่อน) -->
+        <div id="summaryContainer" style="display: none; margin-top: 20px;"></div>
 
         <div class="divider"></div>
 
         <ul id="taskList"></ul>
     </div>
 
-    <!-- ส่วนที่ 5: หน้า Admin Control Panel -->
+    <!-- 5: หน้า Admin Panel -->
     <div id="adminSection" style="display: none;">
         <div style="text-align: center;">
             <span class="admin-badge">⚡ ADMIN CONTROL PANEL</span>
@@ -358,6 +403,7 @@
         </div>
         <button class="btn-action btn-admin" onclick="saveAdminChanges()">บันทึกการเปลี่ยนแปลง</button>
         <button class="btn-action btn-secondary" onclick="backToTaskSection()">⬅️ กลับหน้าหลัก</button>
+        <button class="btn-action btn-signout" onclick="logoutOrg()">🚪 Sign Out (ออกจากระบบ)</button>
     </div>
 </div>
 
@@ -399,12 +445,10 @@
         document.getElementById('selectOrgSection').style.display = 'none';
 
         if (!savedCode) {
-            // ถ้ายังไม่เคยสร้าง ให้ไปหน้าตั้งค่ารหัสและสมาชิกใหม่
             document.getElementById('setupSection').style.display = 'block';
             document.getElementById('verifyLabel').textContent = `ตั้งค่ารหัสครั้งแรกสำหรับ: ${currentOrg}`;
             document.getElementById('subTitle').textContent = 'สร้างรหัส Mate Code ประจำบ้าน/บริษัท';
         } else {
-            // ถ้ามีรหัสแล้ว ให้กรอก Verify
             document.getElementById('verifySection').style.display = 'block';
             document.getElementById('verifyLabel').textContent = `กรอก Mate Code ของ: ${currentOrg}`;
             document.getElementById('subTitle').textContent = 'ยืนยันรหัสผ่านเพื่อเข้าใช้งาน';
@@ -462,10 +506,12 @@
     }
 
     function logoutOrg() {
-        localStorage.removeItem('activeOrg');
-        currentOrg = "";
-        document.getElementById('orgInput').value = "";
-        showSelectOrg();
+        if (confirm("ต้องการ Sign Out ออกจากระบบใช่หรือไม่?")) {
+            localStorage.removeItem('activeOrg');
+            currentOrg = "";
+            document.getElementById('orgInput').value = "";
+            showSelectOrg();
+        }
     }
 
     function showAdminPanel() {
@@ -558,6 +604,7 @@
         locationInput.value = "";
         selectedCheckboxes.forEach(cb => cb.checked = false);
         checkEmptyState();
+        updateSummary(); // อัปเดตสรุปผล
     }
 
     function renderTask(task) {
@@ -606,6 +653,7 @@
         } else {
             tasks.forEach(task => renderTask(task));
         }
+        updateSummary();
     }
 
     function deleteTask(id) {
@@ -617,6 +665,7 @@
         if (li) li.remove();
 
         checkEmptyState();
+        updateSummary();
     }
 
     function showEmptyState() {
@@ -629,6 +678,38 @@
         if (tasks.length === 0) {
             showEmptyState();
         }
+    }
+
+    // ฟังก์ชันเปิด/ปิดกล่องสรุปภารกิจตามสมาชิก
+    function toggleSummary() {
+        const container = document.getElementById('summaryContainer');
+        if (container.style.display === 'none') {
+            container.style.display = 'block';
+            updateSummary();
+        } else {
+            container.style.display = 'none';
+        }
+    }
+
+    function updateSummary() {
+        const container = document.getElementById('summaryContainer');
+        const tasks = JSON.parse(localStorage.getItem(`tasks_${currentOrg}`)) || [];
+        const membersString = localStorage.getItem(`org_${currentOrg}_members`) || "";
+        const members = membersString.split(',').map(m => m.trim()).filter(m => m !== "");
+
+        let html = `<div class="summary-box"><div class="summary-title">📊 สรุปภารกิจของสมาชิกแต่ละคน</div>`;
+
+        if (members.length === 0) {
+            html += `<div class="summary-item">ยังไม่มีรายชื่อสมาชิก</div>`;
+        } else {
+            members.forEach(member => {
+                // กรองงานที่สมาชิกคนนี้ได้รับผิดชอบ
+                const memberTasks = tasks.filter(t => t.assignees && t.assignees.includes(member));
+                html += `<div class="summary-item"><strong>👤 ${member}:</strong> ${memberTasks.length > 0 ? memberTasks.map(t => t.text).join(', ') : '<span style="color:#64748b;">ไม่มีภารกิจค้างอยู่</span>'}</div>`;
+            });
+        }
+        html += `</div>`;
+        container.innerHTML = html;
     }
 </script>
 

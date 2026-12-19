@@ -208,118 +208,6 @@
             font-weight: 500;
         }
 
-        .divider {
-            height: 2px;
-            background: var(--border-color);
-            margin: 20px 0;
-            border-radius: 2px;
-        }
-
-        /* Task List Scrollable */
-        .task-list-container {
-            max-height: 210px;
-            overflow-y: auto;
-            padding-right: 2px;
-        }
-
-        /* Custom Scrollbar */
-        .task-list-container::-webkit-scrollbar {
-            width: 6px;
-        }
-        .task-list-container::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 10px;
-        }
-
-        ul {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        li {
-            background: #f8fafc;
-            border: 2px solid var(--border-color);
-            padding: 14px;
-            border-radius: var(--radius-element);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            transition: all 0.2s ease;
-        }
-
-        li:hover {
-            border-color: #cbd5e1;
-            background: #fff;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
-        }
-
-        li.priority-high {
-            border-color: #fca5a5;
-            background: var(--danger-bg);
-        }
-
-        .task-info {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .task-title {
-            font-size: 15px;
-            font-weight: 700;
-            color: var(--text-main);
-        }
-
-        .task-meta {
-            font-size: 12px;
-            color: var(--text-muted);
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-            font-weight: 500;
-        }
-
-        .badge {
-            padding: 3px 8px;
-            border-radius: 6px;
-            font-size: 11px;
-            font-weight: 700;
-        }
-
-        .badge-normal { background: #e2e8f0; color: var(--text-muted); }
-        .badge-high { background: #fee2e2; color: #dc2626; }
-
-        .btn-delete {
-            background: #fee2e2;
-            color: #dc2626;
-            border: none;
-            padding: 8px 12px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .btn-delete:hover {
-            background: var(--danger);
-            color: white;
-            box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
-        }
-
-        .empty-state {
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 14px;
-            padding: 20px 0;
-            font-weight: 500;
-        }
-
         .admin-badge {
             display: inline-block;
             background: #ede9fe;
@@ -380,33 +268,79 @@
         }
 
         .modal-content {
-            max-height: 260px;
+            max-height: 300px;
             overflow-y: auto;
             margin-bottom: 20px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 12px;
             padding-right: 4px;
         }
 
         .summary-row {
             background: #f8fafc;
             border: 2px solid var(--border-color);
-            padding: 12px 16px;
+            padding: 14px 16px;
             border-radius: var(--radius-element);
-            font-size: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .summary-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
 
         .summary-name {
             font-weight: 700;
             color: var(--primary);
-            margin-bottom: 4px;
+            font-size: 15px;
         }
 
-        .summary-tasks {
-            color: var(--text-muted);
+        .summary-task-item {
+            background: #fff;
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             font-size: 13px;
-            font-weight: 500;
+        }
+
+        .summary-task-details {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .summary-task-title {
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .summary-task-meta {
+            color: var(--text-muted);
+            font-size: 11px;
+        }
+
+        .badge-done {
+            background: #fee2e2;
+            color: var(--danger);
+            border: none;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .badge-done:hover {
+            background: var(--danger);
+            color: white;
         }
     </style>
 </head>
@@ -481,12 +415,6 @@
         <button class="btn-action btn-info" onclick="openSummaryModal()">📊 ดูคนที่ได้รับหน้าที่</button>
         <button class="btn-action btn-admin" onclick="showAdminPanel()">⚡ ตั้งค่าระบบ (Admin)</button>
         <button class="btn-action btn-signout" onclick="logoutOrg()">🚪 Sign Out (ออกจากระบบ)</button>
-
-        <div class="divider"></div>
-
-        <div class="task-list-container">
-            <ul id="taskList"></ul>
-        </div>
     </div>
 
     <!-- 5: หน้า Admin Panel -->
@@ -509,10 +437,10 @@
     </div>
 </div>
 
-<!-- Modal สำหรับแสดงสรุปหน้าที่ -->
+<!-- Modal สำหรับแสดงสรุปหน้าที่และกดเสร็จงาน -->
 <div id="summaryModal" class="modal-overlay" style="display: none;">
     <div class="modal-card">
-        <div class="modal-title">📊 สรุปหน้าที่ของสมาชิก</div>
+        <div class="modal-title">📊 หน้าที่ของสมาชิกทั้งหมด</div>
         <div id="modalContentList" class="modal-content"></div>
         <button class="btn-action" onclick="closeSummaryModal()">ปิดหน้าต่าง</button>
     </div>
@@ -613,7 +541,6 @@
 
         const savedMembers = localStorage.getItem(`org_${currentOrg}_members`);
         renderMemberCheckboxes(savedMembers);
-        loadTasks();
     }
 
     function logoutOrg() {
@@ -709,42 +636,11 @@
         };
 
         saveTaskToLocalStorage(task);
-        renderTask(task);
 
         taskInput.value = "";
         locationInput.value = "";
         selectedCheckboxes.forEach(cb => cb.checked = false);
-        checkEmptyState();
-    }
-
-    function renderTask(task) {
-        const taskList = document.getElementById('taskList');
-        
-        const emptyMsg = document.getElementById('emptyStateMsg');
-        if (emptyMsg) emptyMsg.remove();
-
-        const li = document.createElement('li');
-        li.setAttribute('data-id', task.id);
-        
-        if (task.priority === 'ด่วน!') {
-            li.classList.add('priority-high');
-        }
-
-        const badgeClass = task.priority === 'ด่วน!' ? 'badge-high' : 'badge-normal';
-        const assigneeText = task.assignees ? task.assignees.join(', ') : 'ไม่ระบุ';
-
-        li.innerHTML = `
-            <div class="task-info">
-                <span class="task-title">${task.text}</span>
-                <div class="task-meta">
-                    <span>📍 ${task.location}</span>
-                    <span>👤 ${assigneeText}</span>
-                    <span class="badge ${badgeClass}">${task.priority}</span>
-                </div>
-            </div>
-            <button class="btn-delete" onclick="deleteTask(${task.id})">เสร็จ</button>
-        `;
-        taskList.appendChild(li);
+        alert("🎉 เพิ่มภารกิจสำเร็จ!");
     }
 
     function saveTaskToLocalStorage(task) {
@@ -753,39 +649,11 @@
         localStorage.setItem(`tasks_${currentOrg}`, JSON.stringify(tasks));
     }
 
-    function loadTasks() {
-        let tasks = JSON.parse(localStorage.getItem(`tasks_${currentOrg}`)) || [];
-        const taskList = document.getElementById('taskList');
-        taskList.innerHTML = "";
-        
-        if (tasks.length === 0) {
-            showEmptyState();
-        } else {
-            tasks.forEach(task => renderTask(task));
-        }
-    }
-
     function deleteTask(id) {
         let tasks = JSON.parse(localStorage.getItem(`tasks_${currentOrg}`)) || [];
         tasks = tasks.filter(task => task.id !== id);
         localStorage.setItem(`tasks_${currentOrg}`, JSON.stringify(tasks));
-        
-        const li = document.querySelector(`li[data-id='${id}']`);
-        if (li) li.remove();
-
-        checkEmptyState();
-    }
-
-    function showEmptyState() {
-        const taskList = document.getElementById('taskList');
-        taskList.innerHTML = `<li id="emptyStateMsg" class="empty-state" style="border:none; background:none; justify-content:center;">✨ ยังไม่มีภารกิจในขณะนี้</li>`;
-    }
-
-    function checkEmptyState() {
-        let tasks = JSON.parse(localStorage.getItem(`tasks_${currentOrg}`)) || [];
-        if (tasks.length === 0) {
-            showEmptyState();
-        }
+        openSummaryModal(); // รีเฟรชหน้าต่าง Modal ทันทีที่กดเสร็จงาน
     }
 
     function openSummaryModal() {
@@ -801,14 +669,28 @@
         } else {
             members.forEach(member => {
                 const memberTasks = tasks.filter(t => t.assignees && t.assignees.includes(member));
-                const taskNames = memberTasks.length > 0 ? memberTasks.map(t => t.text).join(', ') : 'ไม่มีภารกิจค้างอยู่';
                 
                 html += `
                     <div class="summary-row">
                         <div class="summary-name">👤 ${member}</div>
-                        <div class="summary-tasks">${taskNames}</div>
-                    </div>
                 `;
+
+                if (memberTasks.length === 0) {
+                    html += `<div style="color:var(--text-muted); font-size:13px; font-weight:500;">ไม่มีภารกิจค้างอยู่</div>`;
+                } else {
+                    memberTasks.forEach(task => {
+                        html += `
+                            <div class="summary-task-item">
+                                <div class="summary-task-details">
+                                    <span class="summary-task-title">${task.text}</span>
+                                    <span class="summary-task-meta">📍 ${task.location} | 🔥 ${task.priority}</span>
+                                </div>
+                                <button class="badge-done" onclick="deleteTask(${task.id})">เสร็จ</button>
+                            </div>
+                        `;
+                    });
+                }
+                html += `</div>`;
             });
         }
 

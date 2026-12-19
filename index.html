@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Family Hub - Mate Code</title>
+    <title>Family Hub - Admin & Member Portal</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -17,6 +17,7 @@
             --danger: #ef4444;
             --danger-bg: #fef2f2;
             --success: #22c55e;
+            --admin-color: #8b5cf6;
         }
 
         body {
@@ -140,8 +141,12 @@
             background-color: var(--primary-hover);
         }
 
-        .btn-action:active {
-            transform: scale(0.98);
+        .btn-admin {
+            background-color: var(--admin-color);
+            box-shadow: 0 4px 12px rgba(139, 92, 246, 0.25);
+        }
+        .btn-admin:hover {
+            background-color: #7c3aed;
         }
 
         .btn-secondary {
@@ -247,6 +252,17 @@
             font-size: 14px;
             padding: 20px 0;
         }
+
+        .admin-badge {
+            display: inline-block;
+            background: #ede9fe;
+            color: #7c3aed;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
     </style>
 </head>
 <body>
@@ -257,21 +273,21 @@
         <p id="subTitle">ระบบจัดการภารกิจอัจฉริยะ</p>
     </div>
 
-    <!-- ส่วนที่ 1: หน้าตั้งค่า (แสดงเมื่อยังไม่เคยตั้งค่า) -->
+    <!-- ส่วนที่ 1: หน้าตั้งค่าเริ่มต้น (ถ้ายังไม่เคยสร้าง) -->
     <div id="setupSection" style="display: none;">
         <div class="form-group">
-            <label for="setupCode">ตั้งค่า Mate Code (รหัสผ่านกลาง)</label>
-            <input type="password" id="setupCode" placeholder="เช่น 1234 หรือรหัสลับบ้านคุณ">
+            <label for="setupCode">ตั้งค่า Mate Code (รหัสลับผู้สร้าง)</label>
+            <input type="password" id="setupCode" placeholder="เช่น 1234 หรือรหัสบ้านคุณ">
         </div>
         <div class="form-group">
             <label for="setupMembers">รายชื่อผู้รับผิดชอบ / บทบาท</label>
             <input type="text" id="setupMembers" placeholder="พิมพ์ชื่อคั่นด้วยจุลภาค เช่น คุณพ่อ,คุณแม่,น้องพรีม">
-            <div class="hint">💡 ชื่อเหล่านี้จะแปลงเป็นปุ่มให้ทุกคนเลือกกดได้ง่ายๆ บนมือถือ</div>
+            <div class="hint">💡 ผู้สร้างจะเป็น Admin ควบคุมระบบและจัดการรายชื่อได้</div>
         </div>
-        <button class="btn-action" onclick="saveSetup()">บันทึกและเริ่มต้นใช้งาน</button>
+        <button class="btn-action btn-admin" onclick="saveSetup()">สร้างระบบบ้าน / บริษัท</button>
     </div>
 
-    <!-- ส่วนที่ 2: หน้าหลักสำหรับใช้งาน (แสดงเมื่อตั้งค่าแล้ว) -->
+    <!-- ส่วนที่ 2: หน้าหลักสำหรับสมาชิกทั่วไป -->
     <div id="taskSection" style="display: none;">
         <div class="form-group">
             <label for="taskInput">ชื่องาน / ภารกิจ</label>
@@ -279,15 +295,15 @@
         </div>
 
         <div class="form-group">
-            <label>เลือกผู้รับผิดชอบ (บทบาท)</label>
+            <label>เลือกบทบาทของคุณ</label>
             <div id="memberRadioContainer" class="radio-grid">
-                <!-- รายชื่อจะถูกสร้างอัตโนมัติจากที่ตั้งค่าไว้ -->
+                <!-- ดึงรายชื่อจากผู้สร้างมาแสดงอัตโนมัติ -->
             </div>
         </div>
 
         <div class="form-group">
             <label for="mateCodeInput">Mate Code (ยืนยันรหัส)</label>
-            <input type="password" id="mateCodeInput" placeholder="กรอกรหัส Mate Code ของบ้านคุณ">
+            <input type="password" id="mateCodeInput" placeholder="กรอกรหัส Mate Code">
         </div>
 
         <div class="form-group">
@@ -303,13 +319,31 @@
         </div>
 
         <button class="btn-action" onclick="addTask()">เพิ่มภารกิจใหม่</button>
-        <button class="btn-action btn-secondary" onclick="resetSetup()">⚙️ ตั้งค่ารหัส/สมาชิกใหม่</button>
+        <button class="btn-action btn-secondary" onclick="showAdminLogin()">👑 เข้าสู่หน้าผู้สร้าง (Admin)</button>
 
         <div class="divider"></div>
 
         <ul id="taskList">
             <!-- รายการงานจะแสดงที่นี่ -->
         </ul>
+    </div>
+
+    <!-- ส่วนที่ 3: หน้าจอควบคุมของผู้สร้าง (Admin Dashboard) -->
+    <div id="adminSection" style="display: none;">
+        <div style="text-align: center;">
+            <span class="admin-badge">⚡ ADMIN CONTROL PANEL</span>
+        </div>
+        <div class="form-group">
+            <label for="adminEditCode">เปลี่ยน Mate Code ใหม่</label>
+            <input type="password" id="adminEditCode" placeholder="รหัสผ่านใหม่ (ปล่อยว่างถ้าไม่เปลี่ยน)">
+        </div>
+        <div class="form-group">
+            <label for="adminEditMembers">แก้ไขรายชื่อสมาชิก / บทบาท</label>
+            <input type="text" id="adminEditMembers" placeholder="เช่น คุณพ่อ,คุณแม่,น้องพรีม,พี่ 1">
+            <div class="hint">⚠️ คั่นด้วยจุลภาค (,) รายชื่อจะอัปเดตให้ทุกคนทันที</div>
+        </div>
+        <button class="btn-action btn-admin" onclick="saveAdminChanges()">บันทึกการเปลี่ยนแปลง</button>
+        <button class="btn-action btn-secondary" onclick="backToTaskSection()">⬅️ กลับหน้าหลัก</button>
     </div>
 </div>
 
@@ -324,14 +358,17 @@
 
         const setupSection = document.getElementById('setupSection');
         const taskSection = document.getElementById('taskSection');
+        const adminSection = document.getElementById('adminSection');
         const subTitle = document.getElementById('subTitle');
 
         if (!savedCode || !savedMembers) {
             setupSection.style.display = 'block';
             taskSection.style.display = 'none';
-            subTitle.textContent = 'ตั้งค่ารหัสและสมาชิกสำหรับเริ่มต้นใช้งาน';
+            adminSection.style.display = 'none';
+            subTitle.textContent = 'สร้างรหัสและสมาชิกเพื่อเริ่มต้นใช้งานระบบ';
         } else {
             setupSection.style.display = 'none';
+            adminSection.style.display = 'none';
             taskSection.style.display = 'block';
             subTitle.textContent = 'เลือกบทบาทและเพิ่มภารกิจได้เลย';
             renderMemberRadios(savedMembers);
@@ -350,16 +387,50 @@
 
         localStorage.setItem('appMateCode', code);
         localStorage.setItem('appMembers', members);
-        alert("🎉 บันทึกการตั้งค่าเรียบร้อย!");
+        alert("🎉 สร้างระบบสำเร็จ!");
         checkAppSetup();
     }
 
-    function resetSetup() {
-        if (confirm("ต้องการเปลี่ยนรหัส Mate Code หรือรายชื่อสมาชิกใหม่ใช่หรือไม่?")) {
-            localStorage.removeItem('appMateCode');
-            localStorage.removeItem('appMembers');
-            checkAppSetup();
+    function showAdminLogin() {
+        const enteredCode = prompt("🔐 กรุณากรอก Mate Code ของผู้สร้างเพื่อเข้าหน้าควบคุม:");
+        if (enteredCode === null) return;
+
+        const savedCode = localStorage.getItem('appMateCode');
+        if (enteredCode === savedCode) {
+            document.getElementById('taskSection').style.display = 'none';
+            document.getElementById('adminSection').style.display = 'block';
+            document.getElementById('subTitle').textContent = 'หน้าจอควบคุมสำหรับผู้สร้างระบบ';
+            
+            // โหลดข้อมูลเดิมใส่ช่องแก้ไข
+            document.getElementById('adminEditMembers').value = localStorage.getItem('appMembers');
+            document.getElementById('adminEditCode').value = "";
+        } else {
+            alert("❌ Mate Code ไม่ถูกต้อง!");
         }
+    }
+
+    function saveAdminChanges() {
+        const newMembers = document.getElementById('adminEditMembers').value.trim();
+        const newCode = document.getElementById('adminEditCode').value.trim();
+
+        if (newMembers === "") {
+            alert("รายชื่อสมาชิกห้ามว่างครับ");
+            return;
+        }
+
+        localStorage.setItem('appMembers', newMembers);
+        if (newCode !== "") {
+            localStorage.setItem('appMateCode', newCode);
+            alert("🎉 อัปเดตรายชื่อและเปลี่ยนรหัส Mate Code เรียบร้อย!");
+        } else {
+            alert("🎉 อัปเดตรายชื่อสมาชิกเรียบร้อย!");
+        }
+
+        backToTaskSection();
+    }
+
+    function backToTaskSection() {
+        checkAppSetup();
     }
 
     function renderMemberRadios(membersString) {

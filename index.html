@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Family & Company Hub - Contracts Edition</title>
+    <title>Family & Company Hub - Wide Edition</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -21,7 +21,7 @@
             --admin-color: #8b5cf6;
             --info-color: #0ea5e9;
             --warning-color: #f59e0b;
-            --radius-main: 20px;
+            --radius-main: 24px;
             --radius-element: 12px;
         }
 
@@ -39,9 +39,9 @@
 
         .container {
             width: 100%;
-            max-width: 480px;
+            max-width: 680px; /* ขยายความกว้างเว็บให้กว้างขึ้น */
             background: var(--card-bg);
-            padding: 32px;
+            padding: 40px;
             border-radius: var(--radius-main);
             box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
             box-sizing: border-box;
@@ -55,11 +55,11 @@
 
         .header {
             text-align: center;
-            margin-bottom: 24px;
+            margin-bottom: 28px;
         }
 
         .header h1 {
-            font-size: 26px;
+            font-size: 30px;
             font-weight: 800;
             color: var(--text-main);
             margin: 0 0 6px 0;
@@ -67,19 +67,19 @@
         }
 
         .header p {
-            font-size: 14px;
+            font-size: 15px;
             color: var(--text-muted);
             margin: 0;
             font-weight: 500;
         }
 
         .form-group {
-            margin-bottom: 16px;
+            margin-bottom: 18px;
         }
 
         label {
             display: block;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 700;
             color: var(--text-main);
             margin-bottom: 6px;
@@ -88,7 +88,7 @@
 
         input[type="text"], input[type="password"], textarea, select {
             width: 100%;
-            padding: 12px 16px;
+            padding: 14px 18px;
             border: 2px solid var(--border-color);
             border-radius: var(--radius-element);
             box-sizing: border-box;
@@ -109,25 +109,25 @@
 
         textarea {
             resize: vertical;
-            min-height: 80px;
+            min-height: 90px;
         }
 
         input[type="file"] {
-            font-size: 13px;
+            font-size: 14px;
             color: var(--text-muted);
             padding: 8px 0;
         }
 
         .checkbox-grid, .radio-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 12px;
         }
 
         .checkbox-card, .radio-card {
             border: 2px solid var(--border-color);
             border-radius: var(--radius-element);
-            padding: 10px 14px;
+            padding: 12px 16px;
             cursor: pointer;
             display: flex;
             align-items: center;
@@ -157,14 +157,14 @@
             color: white;
             border: none;
             width: 100%;
-            padding: 14px;
+            padding: 15px;
             border-radius: var(--radius-element);
-            font-size: 15px;
+            font-size: 16px;
             font-weight: 700;
             font-family: inherit;
             cursor: pointer;
             transition: all 0.2s ease, transform 0.1s ease;
-            margin-top: 8px;
+            margin-top: 10px;
             box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
         }
 
@@ -196,7 +196,7 @@
         .btn-secondary {
             background-color: #e2e8f0;
             color: var(--text-muted);
-            margin-top: 8px;
+            margin-top: 10px;
             box-shadow: none;
         }
         .btn-secondary:hover {
@@ -209,7 +209,7 @@
             background-color: var(--danger-bg);
             color: var(--danger);
             border: 2px solid #fecaca;
-            margin-top: 8px;
+            margin-top: 10px;
             box-shadow: none;
         }
         .btn-signout:hover {
@@ -219,9 +219,9 @@
         }
 
         .hint {
-            font-size: 12px;
+            font-size: 13px;
             color: var(--text-muted);
-            margin-top: 4px;
+            margin-top: 6px;
             font-weight: 500;
         }
 
@@ -229,11 +229,11 @@
             display: inline-block;
             background: #ede9fe;
             color: #7c3aed;
-            padding: 4px 12px;
+            padding: 6px 14px;
             border-radius: 20px;
-            font-size: 12px;
+            font-size: 13px;
             font-weight: 800;
-            margin-bottom: 12px;
+            margin-bottom: 14px;
             letter-spacing: 0.5px;
         }
 
@@ -263,8 +263,8 @@
         .modal-card {
             background: #fff;
             width: 100%;
-            max-width: 440px;
-            padding: 28px;
+            max-width: 600px; /* ขยายความกว้าง Modal ให้กว้างขึ้นด้วย */
+            padding: 32px;
             border-radius: var(--radius-main);
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
             animation: scaleUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
@@ -278,16 +278,16 @@
         }
 
         .modal-title {
-            font-size: 20px;
+            font-size: 22px;
             font-weight: 800;
             color: var(--text-main);
-            margin-bottom: 18px;
+            margin-bottom: 20px;
             text-align: center;
             letter-spacing: -0.5px;
         }
 
         .modal-content {
-            max-height: 280px;
+            max-height: 320px;
             overflow-y: auto;
             margin-bottom: 20px;
             display: flex;
@@ -299,28 +299,28 @@
         .summary-row {
             background: #f8fafc;
             border: 2px solid var(--border-color);
-            padding: 14px 16px;
+            padding: 16px;
             border-radius: var(--radius-element);
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 8px;
         }
 
         .summary-name {
             font-weight: 700;
             color: var(--primary);
-            font-size: 15px;
+            font-size: 16px;
         }
 
         .summary-task-item {
             background: #fff;
             border: 1px solid var(--border-color);
-            padding: 8px 12px;
+            padding: 10px 14px;
             border-radius: 8px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 13px;
+            font-size: 14px;
         }
 
         .summary-task-details {
@@ -336,16 +336,16 @@
 
         .summary-task-meta {
             color: var(--text-muted);
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .badge-done {
             background: #fee2e2;
             color: var(--danger);
             border: none;
-            padding: 4px 10px;
+            padding: 6px 12px;
             border-radius: 6px;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 700;
             cursor: pointer;
             transition: all 0.2s ease;
@@ -356,33 +356,32 @@
             color: white;
         }
 
-        /* Contract Card style */
         .contract-item {
             background: #f8fafc;
             border: 2px solid var(--border-color);
-            padding: 14px;
+            padding: 16px;
             border-radius: var(--radius-element);
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 10px;
         }
 
         .contract-title {
             font-weight: 700;
-            font-size: 15px;
+            font-size: 16px;
             color: var(--text-main);
         }
 
         .contract-desc {
-            font-size: 13px;
+            font-size: 14px;
             color: var(--text-muted);
         }
 
         .contract-media {
-            margin-top: 6px;
+            margin-top: 8px;
             max-width: 100%;
             border-radius: 8px;
-            max-height: 180px;
+            max-height: 220px;
             object-fit: cover;
         }
     </style>
@@ -495,25 +494,23 @@
     <div class="modal-card">
         <div class="modal-title">📜 สัญญาและข้อตกลง</div>
         
-        <!-- ฟอร์มเพิ่มสัญญาใหม่ -->
-        <div style="background: #f8fafc; border: 2px solid var(--border-color); padding: 14px; border-radius: var(--radius-element); margin-bottom: 16px;">
-            <div class="form-group" style="margin-bottom: 10px;">
+        <div style="background: #f8fafc; border: 2px solid var(--border-color); padding: 16px; border-radius: var(--radius-element); margin-bottom: 20px;">
+            <div class="form-group" style="margin-bottom: 12px;">
                 <label for="contractTitle">หัวข้อสัญญา / ข้อตกลง</label>
                 <input type="text" id="contractTitle" placeholder="เช่น กฎระเบียบในบ้าน, สัญญาจ้างงาน...">
             </div>
-            <div class="form-group" style="margin-bottom: 10px;">
+            <div class="form-group" style="margin-bottom: 12px;">
                 <label for="contractDesc">รายละเอียด</label>
                 <textarea id="contractDesc" placeholder="รายละเอียดข้อตกลง..."></textarea>
             </div>
-            <div class="form-group" style="margin-bottom: 10px;">
+            <div class="form-group" style="margin-bottom: 12px;">
                 <label for="contractFile">แนบรูปภาพ หรือ วิดีโอ</label>
                 <input type="file" id="contractFile" accept="image/*,video/*">
             </div>
             <button class="btn-action" onclick="addContract()" style="margin-top: 4px;">✍️ บันทึกสัญญาใหม่</button>
         </div>
 
-        <!-- รายการสัญญาที่มีอยู่ -->
-        <div id="contractListContainer" class="modal-content" style="max-height: 200px;"></div>
+        <div id="contractListContainer" class="modal-content" style="max-height: 250px;"></div>
 
         <button class="btn-action btn-secondary" onclick="closeContractModal()">ปิดหน้าต่าง</button>
     </div>
@@ -749,7 +746,7 @@
                 `;
 
                 if (memberTasks.length === 0) {
-                    html += `<div style="color:var(--text-muted); font-size:13px; font-weight:500;">ไม่มีภารกิจค้างอยู่</div>`;
+                    html += `<div style="color:var(--text-muted); font-size:14px; font-weight:500;">ไม่มีภารกิจค้างอยู่</div>`;
                 } else {
                     memberTasks.forEach(task => {
                         html += `

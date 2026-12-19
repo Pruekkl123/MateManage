@@ -3,190 +3,382 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Family To-Do List</title>
+    <title>Family Tasks & Custom Mate Code</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --danger: #ef4444;
+            --danger-bg: #fef2f2;
+            --success: #22c55e;
+        }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background-color: #f7f9fc;
-            color: #333;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
             margin: 0;
-            padding: 15px;
-        }
-        .container {
-            max-width: 500px;
-            margin: 0 auto;
-            background: #fff;
             padding: 20px;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
         }
-        h1 {
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            background: var(--card-bg);
+            padding: 28px;
+            border-radius: 24px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            box-sizing: border-box;
+        }
+
+        .header {
             text-align: center;
-            color: #2c3e50;
-            font-size: 22px;
-            margin-bottom: 20px;
+            margin-bottom: 24px;
         }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin: 0 0 6px 0;
+        }
+
+        .header p {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
         .form-group {
             margin-bottom: 16px;
         }
+
         label {
             display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
             margin-bottom: 6px;
-            font-weight: bold;
-            color: #4a5568;
-            font-size: 14px;
         }
-        input[type="text"] {
+
+        input[type="text"], input[type="password"] {
             width: 100%;
-            padding: 14px;
-            border: 1px solid #cbd5e0;
-            border-radius: 8px;
+            padding: 12px 16px;
+            border: 1.5px solid var(--border-color);
+            border-radius: 12px;
             box-sizing: border-box;
-            font-size: 16px;
+            font-size: 15px;
+            font-family: inherit;
+            transition: all 0.2s ease;
+            background: #fff;
         }
-        .radio-container {
-            display: flex;
+
+        input[type="text"]:focus, input[type="password"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .radio-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
             gap: 10px;
-            background: #f1f5f9;
-            padding: 10px;
-            border-radius: 8px;
-            border: 1px solid #e2e8f0;
-            flex-wrap: wrap;
         }
-        .radio-container label {
-            font-weight: normal;
+
+        .radio-card {
+            border: 1.5px solid var(--border-color);
+            border-radius: 12px;
+            padding: 10px 14px;
             cursor: pointer;
-            margin-bottom: 0;
             display: flex;
             align-items: center;
-            gap: 4px;
+            gap: 8px;
             font-size: 14px;
-            flex: 1 1 40%;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            background: #fff;
         }
-        button.btn-add {
-            background-color: #3182ce;
+
+        .radio-card input {
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        .radio-card:has(input:checked) {
+            border-color: var(--primary);
+            background: #eef2ff;
+            color: var(--primary);
+        }
+
+        .btn-action {
+            background-color: var(--primary);
             color: white;
             border: none;
-            padding: 14px;
-            border-radius: 8px;
-            cursor: pointer;
             width: 100%;
+            padding: 14px;
+            border-radius: 12px;
             font-size: 16px;
-            font-weight: bold;
-            margin-top: 5px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.2s ease, transform 0.1s ease;
+            margin-top: 8px;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
         }
+
+        .btn-action:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-action:active {
+            transform: scale(0.98);
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--border-color);
+            margin: 24px 0;
+        }
+
         ul {
             list-style: none;
             padding: 0;
-            margin-top: 20px;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 300px;
+            overflow-y: auto;
         }
+
         li {
-            background: #f8fafc;
-            padding: 12px;
-            margin-bottom: 10px;
-            border-radius: 8px;
-            border-left: 5px solid #3182ce;
+            background: #fff;
+            border: 1.5px solid var(--border-color);
+            padding: 14px;
+            border-radius: 14px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+            transition: all 0.2s ease;
         }
+
         li.priority-high {
-            border-left-color: #e53e3e;
-            background: #fff5f5;
+            border-color: #fecaca;
+            background: var(--danger-bg);
         }
-        .task-details {
+
+        .task-info {
             display: flex;
             flex-direction: column;
             gap: 4px;
-            padding-right: 10px;
         }
+
         .task-title {
             font-size: 15px;
-            font-weight: bold;
-            color: #2d3748;
+            font-weight: 600;
+            color: var(--text-main);
         }
+
         .task-meta {
             font-size: 12px;
-            color: #718096;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
+
         .badge {
-            display: inline-block;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 10px;
-            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
         }
-        .badge-high { background: #fed7d7; color: #9b2c2c; }
-        .badge-normal { background: #e2e8f0; color: #4a5568; }
-        
-        button.btn-delete {
-            background: #feb2b2;
-            color: #9b2c2c;
+
+        .badge-normal { background: #f1f5f9; color: var(--text-muted); }
+        .badge-high { background: #fee2e2; color: #dc2626; }
+
+        .btn-delete {
+            background: #f1f5f9;
+            color: var(--text-muted);
             border: none;
             padding: 8px 12px;
-            border-radius: 6px;
-            cursor: pointer;
+            border-radius: 8px;
             font-size: 13px;
-            white-space: nowrap;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-delete:hover {
+            background: var(--danger);
+            color: white;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 14px;
+            padding: 20px 0;
+        }
+
+        .setup-screen {
+            text-align: center;
+            padding: 20px 0;
         }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>🏡 ภารกิจครอบครัว</h1>
-    
-    <div class="form-group">
-        <label for="taskInput">ชื่องาน / กิจกรรม:</label>
-        <input type="text" id="taskInput" placeholder="เช่น ซื้อของ, ล้างจาน...">
+    <div class="header">
+        <h1>🏡 Family Hub</h1>
+        <p id="subTitle">จัดการภารกิจครอบครัวอัจฉริยะ</p>
     </div>
 
-    <div class="form-group">
-        <label>ผู้รับผิดชอบ:</label>
-        <div class="radio-container">
-            <label><input type="radio" name="assignee" value="คุณพ่อ" checked> คุณพ่อ</label>
-            <label><input type="radio" name="assignee" value="คุณแม่"> คุณแม่</label>
-            <label><input type="radio" name="assignee" value="ลูกๆ"> ลูกๆ</label>
-            <label><input type="radio" name="assignee" value="ทุกคน"> ทุกคน</label>
+    <!-- ส่วนตั้งค่ารหัส (แสดงเฉพาะตอนยังไม่ตั้งค่า) -->
+    <div id="setupSection" class="setup-screen" style="display: none;">
+        <div class="form-group" style="text-align: left;">
+            <label for="customCodeInput">ตั้งค่า Mate Code ส่วนตัวของคุณ</label>
+            <input type="password" id="customCodeInput" placeholder="กรอกรหัสผ่านที่ต้องการ (เช่น 1234 หรือรหัสบ้านคุณ)">
+            <div class="hint">💡 สร้างรหัสผ่านนี้ไว้ใช้เพิ่ม/จัดการงานในบ้านหรือบริษัทของคุณ</div>
         </div>
+        <button class="btn-action" onclick="saveCustomCode()">บันทึกรหัสเริ่มต้น</button>
     </div>
 
-    <div class="form-group">
-        <label>ระดับความสำคัญ:</label>
-        <div class="radio-container">
-            <label><input type="radio" name="priority" value="ปกติ" checked> ปกติ</label>
-            <label><input type="radio" name="priority" value="ด่วน!"> ด่วน!</label>
+    <!-- ส่วนจัดการงาน (แสดงเมื่อตั้งรหัสแล้ว) -->
+    <div id="taskSection" style="display: none;">
+        <div class="form-group">
+            <label for="taskInput">ชื่องาน / ภารกิจ</label>
+            <input type="text" id="taskInput" placeholder="เช่น ซื้อของเข้าบ้าน, รดน้ำต้นไม้...">
         </div>
+
+        <div class="form-group">
+            <label for="assigneeInput">ผู้รับผิดชอบ (พิมพ์ชื่อเอง)</label>
+            <input type="text" id="assigneeInput" placeholder="เช่น คุณพ่อ, น้องพรีม...">
+        </div>
+
+        <div class="form-group">
+            <label for="mateCodeInput">Mate Code (ยืนยันรหัส)</label>
+            <input type="password" id="mateCodeInput" placeholder="กรอกรหัส Mate Code ของคุณ">
+            <div class="hint">🔑 ใส่รหัสที่คุณตั้งไว้เพื่อยืนยันการเพิ่มงาน</div>
+        </div>
+
+        <div class="form-group">
+            <label>ระดับความสำคัญ</label>
+            <div class="radio-grid">
+                <label class="radio-card">
+                    <input type="radio" name="priority" value="ปกติ" checked> ปกติ
+                </label>
+                <label class="radio-card">
+                    <input type="radio" name="priority" value="ด่วน!"> ด่วน 🔥
+                </label>
+            </div>
+        </div>
+
+        <button class="btn-action" onclick="addTask()">เพิ่มภารกิจใหม่</button>
+
+        <div class="divider"></div>
+
+        <ul id="taskList">
+            <!-- รายการจะแสดงที่นี่ -->
+        </ul>
     </div>
-
-    <button class="btn-add" onclick="addTask()">เพิ่มภารกิจ</button>
-
-    <ul id="taskList"></ul>
 </div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', loadTasks);
+    document.addEventListener('DOMContentLoaded', () => {
+        checkMateCodeSetup();
+    });
+
+    function checkMateCodeSetup() {
+        const savedCode = localStorage.getItem('userCustomMateCode');
+        const setupSection = document.getElementById('setupSection');
+        const taskSection = document.getElementById('taskSection');
+        const subTitle = document.getElementById('subTitle');
+
+        if (!savedCode) {
+            setupSection.style.display = 'block';
+            taskSection.style.display = 'none';
+            subTitle.textContent = 'กรุณาสร้าง Mate Code เพื่อเริ่มต้นใช้งาน';
+        } else {
+            setupSection.style.display = 'none';
+            taskSection.style.display = 'block';
+            subTitle.textContent = 'จัดการภารกิจครอบครัวด้วย Mate Code ส่วนตัว';
+            loadTasks();
+        }
+    }
+
+    function saveCustomCode() {
+        const inputCode = document.getElementById('customCodeInput').value.trim();
+        if (inputCode === "") {
+            alert("กรุณากรอกรหัส Mate Code ก่อนครับ");
+            return;
+        }
+        localStorage.setItem('userCustomMateCode', inputCode);
+        alert("🎉 สร้าง Mate Code สำเร็จ!");
+        checkMateCodeSetup();
+    }
 
     function addTask() {
         const taskInput = document.getElementById('taskInput');
+        const assigneeInput = document.getElementById('assigneeInput');
+        const mateCodeInput = document.getElementById('mateCodeInput');
+
         const taskText = taskInput.value.trim();
-        const assignee = document.querySelector('input[name="assignee"]:checked').value;
+        const assignee = assigneeInput.value.trim();
+        const code = mateCodeInput.value.trim();
         const priority = document.querySelector('input[name="priority"]:checked').value;
 
-        if (taskText === "") {
-            alert("กรุณากรอกชื่องานก่อนครับ");
+        if (taskText === "" || assignee === "" || code === "") {
+            alert("กรุณากรอกข้อมูลให้ครบทุกช่องครับ");
             return;
         }
 
-        const task = { text: taskText, assignee: assignee, priority: priority, id: Date.now() };
+        // ตรวจสอบกับ Custom Mate Code ที่ผู้ใช้ตั้งไว้
+        const savedCode = localStorage.getItem('userCustomMateCode');
+        if (code !== savedCode) {
+            alert("❌ Mate Code ไม่ถูกต้อง!");
+            return;
+        }
+
+        const task = { 
+            text: taskText, 
+            assignee: assignee, 
+            priority: priority, 
+            id: Date.now() 
+        };
+
         saveTaskToLocalStorage(task);
         renderTask(task);
+
         taskInput.value = "";
+        assigneeInput.value = "";
+        mateCodeInput.value = "";
+        checkEmptyState();
     }
 
     function renderTask(task) {
         const taskList = document.getElementById('taskList');
+        
+        const emptyMsg = document.getElementById('emptyStateMsg');
+        if (emptyMsg) emptyMsg.remove();
+
         const li = document.createElement('li');
         li.setAttribute('data-id', task.id);
         
@@ -197,9 +389,12 @@
         const badgeClass = task.priority === 'ด่วน!' ? 'badge-high' : 'badge-normal';
 
         li.innerHTML = `
-            <div class="task-details">
+            <div class="task-info">
                 <span class="task-title">${task.text}</span>
-                <span class="task-meta">${task.assignee} | <span class="badge ${badgeClass}">${task.priority}</span></span>
+                <div class="task-meta">
+                    <span>👤 ${task.assignee}</span>
+                    <span class="badge ${badgeClass}">${task.priority}</span>
+                </div>
             </div>
             <button class="btn-delete" onclick="deleteTask(${task.id})">เสร็จ</button>
         `;
@@ -207,22 +402,44 @@
     }
 
     function saveTaskToLocalStorage(task) {
-        let tasks = JSON.parse(localStorage.getItem('familyTasksMobile')) || [];
+        let tasks = JSON.parse(localStorage.getItem('familyTasksCustomCode')) || [];
         tasks.push(task);
-        localStorage.setItem('familyTasksMobile', JSON.stringify(tasks));
+        localStorage.setItem('familyTasksCustomCode', JSON.stringify(tasks));
     }
 
     function loadTasks() {
-        let tasks = JSON.parse(localStorage.getItem('familyTasksMobile')) || [];
-        tasks.forEach(task => renderTask(task));
+        let tasks = JSON.parse(localStorage.getItem('familyTasksCustomCode')) || [];
+        const taskList = document.getElementById('taskList');
+        taskList.innerHTML = ""; //เคลียร์ก่อนโหลดใหม่
+        
+        if (tasks.length === 0) {
+            showEmptyState();
+        } else {
+            tasks.forEach(task => renderTask(task));
+        }
     }
 
     function deleteTask(id) {
-        let tasks = JSON.parse(localStorage.getItem('familyTasksMobile')) || [];
+        let tasks = JSON.parse(localStorage.getItem('familyTasksCustomCode')) || [];
         tasks = tasks.filter(task => task.id !== id);
-        localStorage.setItem('familyTasksMobile', JSON.stringify(tasks));
+        localStorage.setItem('familyTasksCustomCode', JSON.stringify(tasks));
+        
         const li = document.querySelector(`li[data-id='${id}']`);
         if (li) li.remove();
+
+        checkEmptyState();
+    }
+
+    function showEmptyState() {
+        const taskList = document.getElementById('taskList');
+        taskList.innerHTML = `<li id="emptyStateMsg" class="empty-state" style="border:none; background:none; justify-content:center;">✨ ยังไม่มีภารกิจในขณะนี้</li>`;
+    }
+
+    function checkEmptyState() {
+        let tasks = JSON.parse(localStorage.getItem('familyTasksCustomCode')) || [];
+        if (tasks.length === 0) {
+            showEmptyState();
+        }
     }
 </script>
 

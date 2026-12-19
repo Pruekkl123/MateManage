@@ -45,7 +45,7 @@
 
         .header {
             text-align: center;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
         }
 
         .header h1 {
@@ -62,7 +62,7 @@
         }
 
         .form-group {
-            margin-bottom: 16px;
+            margin-bottom: 12px;
         }
 
         label {
@@ -70,12 +70,12 @@
             font-size: 13px;
             font-weight: 600;
             color: var(--text-main);
-            margin-bottom: 6px;
+            margin-bottom: 4px;
         }
 
         input[type="text"], input[type="password"] {
             width: 100%;
-            padding: 12px 16px;
+            padding: 10px 14px;
             border: 1.5px solid var(--border-color);
             border-radius: 12px;
             box-sizing: border-box;
@@ -94,13 +94,13 @@
         .checkbox-grid, .radio-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 10px;
+            gap: 8px;
         }
 
         .checkbox-card, .radio-card {
             border: 1.5px solid var(--border-color);
-            border-radius: 12px;
-            padding: 10px 14px;
+            border-radius: 10px;
+            padding: 8px 12px;
             cursor: pointer;
             display: flex;
             align-items: center;
@@ -127,14 +127,14 @@
             color: white;
             border: none;
             width: 100%;
-            padding: 14px;
+            padding: 12px;
             border-radius: 12px;
-            font-size: 16px;
+            font-size: 15px;
             font-weight: 600;
             font-family: inherit;
             cursor: pointer;
             transition: background 0.2s ease, transform 0.1s ease;
-            margin-top: 8px;
+            margin-top: 6px;
             box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
         }
 
@@ -161,7 +161,7 @@
         .btn-secondary {
             background-color: #f1f5f9;
             color: var(--text-muted);
-            margin-top: 10px;
+            margin-top: 8px;
             box-shadow: none;
         }
         .btn-secondary:hover {
@@ -173,7 +173,7 @@
             background-color: #fef2f2;
             color: var(--danger);
             border: 1.5px solid #fecaca;
-            margin-top: 10px;
+            margin-top: 8px;
             box-shadow: none;
         }
         .btn-signout:hover {
@@ -182,15 +182,22 @@
         }
 
         .hint {
-            font-size: 12px;
+            font-size: 11px;
             color: var(--text-muted);
-            margin-top: 4px;
+            margin-top: 2px;
         }
 
         .divider {
             height: 1px;
             background: var(--border-color);
-            margin: 24px 0;
+            margin: 16px 0;
+        }
+
+        /* กำหนดให้รายการภารกิจเลื่อนดูได้ในกรอบเฉพาะ (Scrollable) */
+        .task-list-container {
+            max-height: 200px;
+            overflow-y: auto;
+            padding-right: 4px;
         }
 
         ul {
@@ -199,16 +206,14 @@
             margin: 0;
             display: flex;
             flex-direction: column;
-            gap: 10px;
-            max-height: 250px;
-            overflow-y: auto;
+            gap: 8px;
         }
 
         li {
             background: #fff;
             border: 1.5px solid var(--border-color);
-            padding: 14px;
-            border-radius: 14px;
+            padding: 12px;
+            border-radius: 12px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -227,24 +232,24 @@
         }
 
         .task-title {
-            font-size: 15px;
+            font-size: 14px;
             font-weight: 600;
             color: var(--text-main);
         }
 
         .task-meta {
-            font-size: 12px;
+            font-size: 11px;
             color: var(--text-muted);
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
 
         .badge {
-            padding: 2px 8px;
-            border-radius: 6px;
-            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
             font-weight: 600;
         }
 
@@ -255,9 +260,9 @@
             background: #f1f5f9;
             color: var(--text-muted);
             border: none;
-            padding: 8px 12px;
-            border-radius: 8px;
-            font-size: 13px;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 12px;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s ease;
@@ -271,8 +276,8 @@
         .empty-state {
             text-align: center;
             color: var(--text-muted);
-            font-size: 14px;
-            padding: 20px 0;
+            font-size: 13px;
+            padding: 15px 0;
         }
 
         .admin-badge {
@@ -281,12 +286,12 @@
             color: #7c3aed;
             padding: 4px 10px;
             border-radius: 20px;
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 700;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
         }
 
-        /* Modal Popup สำหรับแสดงสรุปหน้าที่ */
+        /* Modal Popup */
         .modal-overlay {
             position: fixed;
             top: 0;
@@ -309,12 +314,6 @@
             padding: 24px;
             border-radius: 20px;
             box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-            animation: fadeIn 0.2s ease;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: scale(0.95); }
-            to { opacity: 1; transform: scale(1); }
         }
 
         .modal-title {
@@ -428,7 +427,10 @@
 
         <div class="divider"></div>
 
-        <ul id="taskList"></ul>
+        <!-- กรอบรายการภารกิจแบบเลื่อนได้ -->
+        <div class="task-list-container">
+            <ul id="taskList"></ul>
+        </div>
     </div>
 
     <!-- 5: หน้า Admin Panel -->
@@ -455,9 +457,7 @@
 <div id="summaryModal" class="modal-overlay" style="display: none;">
     <div class="modal-card">
         <div class="modal-title">📊 สรุปหน้าที่ของสมาชิก</div>
-        <div id="modalContentList" class="modal-content">
-            <!-- ข้อมูลสรุปจะถูกใส่ตรงนี้ -->
-        </div>
+        <div id="modalContentList" class="modal-content"></div>
         <button class="btn-action" onclick="closeSummaryModal()">ปิดหน้าต่าง</button>
     </div>
 </div>
@@ -732,7 +732,6 @@
         }
     }
 
-    // เปิด Modal ดูสรุปหน้าที่
     function openSummaryModal() {
         const modal = document.getElementById('summaryModal');
         const contentList = document.getElementById('modalContentList');
@@ -761,7 +760,6 @@
         modal.style.display = 'flex';
     }
 
-    // ปิด Modal
     function closeSummaryModal() {
         document.getElementById('summaryModal').style.display = 'none';
     }

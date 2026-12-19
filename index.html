@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Family & Company Hub - Modern Edition</title>
+    <title>Family & Company Hub - Contracts Edition</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -20,6 +20,7 @@
             --success: #22c55e;
             --admin-color: #8b5cf6;
             --info-color: #0ea5e9;
+            --warning-color: #f59e0b;
             --radius-main: 20px;
             --radius-element: 12px;
         }
@@ -38,7 +39,7 @@
 
         .container {
             width: 100%;
-            max-width: 460px;
+            max-width: 480px;
             background: var(--card-bg);
             padding: 32px;
             border-radius: var(--radius-main);
@@ -85,7 +86,7 @@
             letter-spacing: -0.2px;
         }
 
-        input[type="text"], input[type="password"] {
+        input[type="text"], input[type="password"], textarea, select {
             width: 100%;
             padding: 12px 16px;
             border: 2px solid var(--border-color);
@@ -99,11 +100,22 @@
             color: var(--text-main);
         }
 
-        input[type="text"]:focus, input[type="password"]:focus {
+        input[type="text"]:focus, input[type="password"]:focus, textarea:focus, select:focus {
             outline: none;
             border-color: var(--primary);
             background: #fff;
             box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        input[type="file"] {
+            font-size: 13px;
+            color: var(--text-muted);
+            padding: 8px 0;
         }
 
         .checkbox-grid, .radio-grid {
@@ -176,6 +188,11 @@
             box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
         }
 
+        .btn-warning {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
+        }
+
         .btn-secondary {
             background-color: #e2e8f0;
             color: var(--text-muted);
@@ -246,11 +263,13 @@
         .modal-card {
             background: #fff;
             width: 100%;
-            max-width: 420px;
+            max-width: 440px;
             padding: 28px;
             border-radius: var(--radius-main);
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
             animation: scaleUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            max-height: 90vh;
+            overflow-y: auto;
         }
 
         @keyframes scaleUp {
@@ -268,7 +287,7 @@
         }
 
         .modal-content {
-            max-height: 300px;
+            max-height: 280px;
             overflow-y: auto;
             margin-bottom: 20px;
             display: flex;
@@ -285,12 +304,6 @@
             display: flex;
             flex-direction: column;
             gap: 6px;
-        }
-
-        .summary-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
         }
 
         .summary-name {
@@ -342,6 +355,36 @@
             background: var(--danger);
             color: white;
         }
+
+        /* Contract Card style */
+        .contract-item {
+            background: #f8fafc;
+            border: 2px solid var(--border-color);
+            padding: 14px;
+            border-radius: var(--radius-element);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .contract-title {
+            font-weight: 700;
+            font-size: 15px;
+            color: var(--text-main);
+        }
+
+        .contract-desc {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .contract-media {
+            margin-top: 6px;
+            max-width: 100%;
+            border-radius: 8px;
+            max-height: 180px;
+            object-fit: cover;
+        }
     </style>
 </head>
 <body>
@@ -349,7 +392,7 @@
 <div class="container">
     <div class="header">
         <h1 id="mainTitle">🏡 Hub Manager</h1>
-        <p id="subTitle">ระบบจัดการภารกิจอัจฉริยะ</p>
+        <p id="subTitle">ระบบจัดการภารกิจและสัญญาอัจฉริยะ</p>
     </div>
 
     <!-- 1: หน้าเลือกบ้าน / บริษัท -->
@@ -382,7 +425,7 @@
         <button class="btn-action btn-secondary" onclick="backToSelectOrg()">⬅️ ยกเลิก</button>
     </div>
 
-    <!-- 4: หน้าจัดการภารกิจ -->
+    <!-- 4: หน้าจัดการภารกิจหลัก -->
     <div id="taskSection" style="display: none;">
         <div class="form-group">
             <label for="taskInput">ชื่องาน / ภารกิจ</label>
@@ -413,6 +456,7 @@
 
         <button class="btn-action" onclick="addTask()">➕ เพิ่มภารกิจใหม่</button>
         <button class="btn-action btn-info" onclick="openSummaryModal()">📊 ดูคนที่ได้รับหน้าที่</button>
+        <button class="btn-action btn-warning" onclick="openContractModal()">📜 ระบบสัญญา / ข้อตกลง</button>
         <button class="btn-action btn-admin" onclick="showAdminPanel()">⚡ ตั้งค่าระบบ (Admin)</button>
         <button class="btn-action btn-signout" onclick="logoutOrg()">🚪 Sign Out (ออกจากระบบ)</button>
     </div>
@@ -437,12 +481,41 @@
     </div>
 </div>
 
-<!-- Modal สำหรับแสดงสรุปหน้าที่และกดเสร็จงาน -->
+<!-- Modal สรุปหน้าที่ -->
 <div id="summaryModal" class="modal-overlay" style="display: none;">
     <div class="modal-card">
         <div class="modal-title">📊 หน้าที่ของสมาชิกทั้งหมด</div>
         <div id="modalContentList" class="modal-content"></div>
         <button class="btn-action" onclick="closeSummaryModal()">ปิดหน้าต่าง</button>
+    </div>
+</div>
+
+<!-- Modal ระบบสัญญา / ข้อตกลง -->
+<div id="contractModal" class="modal-overlay" style="display: none;">
+    <div class="modal-card">
+        <div class="modal-title">📜 สัญญาและข้อตกลง</div>
+        
+        <!-- ฟอร์มเพิ่มสัญญาใหม่ -->
+        <div style="background: #f8fafc; border: 2px solid var(--border-color); padding: 14px; border-radius: var(--radius-element); margin-bottom: 16px;">
+            <div class="form-group" style="margin-bottom: 10px;">
+                <label for="contractTitle">หัวข้อสัญญา / ข้อตกลง</label>
+                <input type="text" id="contractTitle" placeholder="เช่น กฎระเบียบในบ้าน, สัญญาจ้างงาน...">
+            </div>
+            <div class="form-group" style="margin-bottom: 10px;">
+                <label for="contractDesc">รายละเอียด</label>
+                <textarea id="contractDesc" placeholder="รายละเอียดข้อตกลง..."></textarea>
+            </div>
+            <div class="form-group" style="margin-bottom: 10px;">
+                <label for="contractFile">แนบรูปภาพ หรือ วิดีโอ</label>
+                <input type="file" id="contractFile" accept="image/*,video/*">
+            </div>
+            <button class="btn-action" onclick="addContract()" style="margin-top: 4px;">✍️ บันทึกสัญญาใหม่</button>
+        </div>
+
+        <!-- รายการสัญญาที่มีอยู่ -->
+        <div id="contractListContainer" class="modal-content" style="max-height: 200px;"></div>
+
+        <button class="btn-action btn-secondary" onclick="closeContractModal()">ปิดหน้าต่าง</button>
     </div>
 </div>
 
@@ -537,7 +610,7 @@
         document.getElementById('taskSection').style.display = 'block';
         
         document.getElementById('mainTitle').textContent = `🏡 ${currentOrg}`;
-        document.getElementById('subTitle').textContent = 'จัดการภารกิจและมอบหมายงาน';
+        document.getElementById('subTitle').textContent = 'จัดการภารกิจและสัญญาอัจฉริยะ';
 
         const savedMembers = localStorage.getItem(`org_${currentOrg}_members`);
         renderMemberCheckboxes(savedMembers);
@@ -653,7 +726,7 @@
         let tasks = JSON.parse(localStorage.getItem(`tasks_${currentOrg}`)) || [];
         tasks = tasks.filter(task => task.id !== id);
         localStorage.setItem(`tasks_${currentOrg}`, JSON.stringify(tasks));
-        openSummaryModal(); // รีเฟรชหน้าต่าง Modal ทันทีที่กดเสร็จงาน
+        openSummaryModal();
     }
 
     function openSummaryModal() {
@@ -700,6 +773,92 @@
 
     function closeSummaryModal() {
         document.getElementById('summaryModal').style.display = 'none';
+    }
+
+    // --- ระบบสัญญา / ข้อตกลง ---
+    function openContractModal() {
+        document.getElementById('contractModal').style.display = 'flex';
+        loadContracts();
+    }
+
+    function closeContractModal() {
+        document.getElementById('contractModal').style.display = 'none';
+    }
+
+    function addContract() {
+        const titleInput = document.getElementById('contractTitle');
+        const descInput = document.getElementById('contractDesc');
+        const fileInput = document.getElementById('contractFile');
+
+        const title = titleInput.value.trim();
+        const desc = descInput.value.trim();
+
+        if (title === "" || desc === "") {
+            alert("กรุณากรอกหัวข้อและรายละเอียดสัญญาครับ");
+            return;
+        }
+
+        const file = fileInput.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const fileData = e.target.result;
+                const fileType = file.type.startsWith('video') ? 'video' : 'image';
+                saveContractData({ title, desc, fileData, fileType, id: Date.now() });
+            };
+            reader.readAsDataURL(file);
+        } else {
+            saveContractData({ title, desc, fileData: null, fileType: null, id: Date.now() });
+        }
+    }
+
+    function saveContractData(contract) {
+        let contracts = JSON.parse(localStorage.getItem(`contracts_${currentOrg}`)) || [];
+        contracts.push(contract);
+        localStorage.setItem(`contracts_${currentOrg}`, JSON.stringify(contracts));
+
+        document.getElementById('contractTitle').value = "";
+        document.getElementById('contractDesc').value = "";
+        document.getElementById('contractFile').value = "";
+        alert("📜 บันทึกสัญญาสำเร็จ!");
+        loadContracts();
+    }
+
+    function loadContracts() {
+        const container = document.getElementById('contractListContainer');
+        let contracts = JSON.parse(localStorage.getItem(`contracts_${currentOrg}`)) || [];
+        
+        let html = "";
+        if (contracts.length === 0) {
+            html = `<div style="text-align:center; color:var(--text-muted); padding: 15px;">ยังไม่มีสัญญาหรือข้อตกลง</div>`;
+        } else {
+            contracts.forEach(c => {
+                html += `
+                    <div class="contract-item">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                            <span class="contract-title">📜 ${c.title}</span>
+                            <button class="badge-done" onclick="deleteContract(${c.id})">ลบ</button>
+                        </div>
+                        <div class="contract-desc">${c.desc}</div>
+                `;
+                if (c.fileData) {
+                    if (c.fileType === 'video') {
+                        html += `<video controls class="contract-media"><source src="${c.fileData}"></video>`;
+                    } else {
+                        html += `<img src="${c.fileData}" class="contract-media">`;
+                    }
+                }
+                html += `</div>`;
+            });
+        }
+        container.innerHTML = html;
+    }
+
+    function deleteContract(id) {
+        let contracts = JSON.parse(localStorage.getItem(`contracts_${currentOrg}`)) || [];
+        contracts = contracts.filter(c => c.id !== id);
+        localStorage.setItem(`contracts_${currentOrg}`, JSON.stringify(contracts));
+        loadContracts();
     }
 </script>
 

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Family & Company Hub - Due Date Edition</title>
+    <title>Family & Company Hub - Assigned By Edition</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -442,6 +442,12 @@
         </div>
 
         <div class="form-group">
+            <label>ผู้มอบหมายงาน (ใครเป็นคนสั่ง)</label>
+            <div id="assignerRadioContainer" class="radio-grid" style="margin-bottom: 8px;"></div>
+            <input type="text" id="customAssignerInput" placeholder="หรือพิมพ์ชื่อผู้มอบหมายอื่นๆ...">
+        </div>
+
+        <div class="form-group">
             <label>ผู้รับผิดชอบ (เลือกได้หลายคน)</label>
             <div id="memberCheckboxContainer" class="checkbox-grid"></div>
         </div>
@@ -615,7 +621,7 @@
         document.getElementById('subTitle').textContent = 'จัดการภารกิจและสัญญาอัจฉริยะ';
 
         const savedMembers = localStorage.getItem(`org_${currentOrg}_members`);
-        renderMemberCheckboxes(savedMembers);
+        renderMemberInputs(savedMembers);
     }
 
     function logoutOrg() {
@@ -668,13 +674,17 @@
         showTaskSection();
     }
 
-    function renderMemberCheckboxes(membersString) {
-        const container = document.getElementById('memberCheckboxContainer');
-        container.innerHTML = "";
+    function renderMemberInputs(membersString) {
+        const checkboxContainer = document.getElementById('memberCheckboxContainer');
+        const radioContainer = document.getElementById('assignerRadioContainer');
+        
+        checkboxContainer.innerHTML = "";
+        radioContainer.innerHTML = "";
         
         if (!membersString) return;
         const members = membersString.split(',').map(m => m.trim()).filter(m => m !== "");
         
+        // สร้าง Checkbox ผู้รับผิดชอบ
         members.forEach((member) => {
             const label = document.createElement('label');
             label.className = 'checkbox-card';
@@ -682,7 +692,18 @@
                 <input type="checkbox" name="assignee" value="${member}">
                 ${member}
             `;
-            container.appendChild(label);
+            checkboxContainer.appendChild(label);
+        });
+
+        // สร้าง Radio ผู้มอบหมาย
+        members.forEach((member, index) => {
+            const label = document.createElement('label');
+            label.className = 'radio-card';
+            label.innerHTML = `
+                <input type="radio" name="assigner" value="${member}" ${index === 0 ? 'checked' : ''}>
+                ${member}
+            `;
+            radioContainer.appendChild(label);
         });
     }
 
@@ -690,12 +711,19 @@
         const taskInput = document.getElementById('taskInput');
         const locationInput = document.getElementById('locationInput');
         const dueDateInput = document.getElementById('dueDateInput');
+        const customAssignerInput = document.getElementById('customAssignerInput');
         
         const taskText = taskInput.value.trim();
         const locationText = locationInput.value.trim() || 'ไม่ระบุสถานที่';
         const dueDate = dueDateInput.value ? `📅 ${dueDateInput.value}` : '';
         const priority = document.querySelector('input[name="priority"]:checked').value;
         
+        // ดึงผู้มอบหมาย
+        const customAssigner = customAssignerInput.value.trim();
+        const selectedAssignerRadio = document.querySelector('input[name="assigner"]:checked');
+        const assigner = customAssigner !== "" ? customAssigner : (selectedAssignerRadio ? selectedAssignerRadio.value : 'ไม่ระบุ');
+
+        // ดึงผู้รับผิดชอบ
         const selectedCheckboxes = document.querySelectorAll('input[name="assignee"]:checked');
         const assignees = Array.from(selectedCheckboxes).map(cb => cb.value);
 
@@ -708,6 +736,7 @@
             text: taskText, 
             location: locationText,
             dueDate: dueDate,
+            assigner: assigner,
             assignees: assignees, 
             priority: priority, 
             id: Date.now() 
@@ -718,6 +747,7 @@
         taskInput.value = "";
         locationInput.value = "";
         dueDateInput.value = "";
+        customAssignerInput.value = "";
         selectedCheckboxes.forEach(cb => cb.checked = false);
         alert("🎉 เพิ่มภารกิจสำเร็จ!");
     }
@@ -758,7 +788,7 @@
                     html += `<div style="color:var(--text-muted); font-size:14px; font-weight:500;">ไม่มีภารกิจค้างอยู่</div>`;
                 } else {
                     memberTasks.forEach(task => {
-                        const metaInfo = [task.dueDate, `📍 ${task.location}`, `🔥 ${task.priority}`].filter(Boolean).join(' | ');
+                        const metaInfo = [`✍️ สั่งโดย: ${task.assigner}`, task.dueDate, `📍 ${task.location}`, `🔥 ${task.priority}`].filter(Boolean).join(' | ');
                         html += `
                             <div class="summary-task-item">
                                 <div class="summary-task-details">

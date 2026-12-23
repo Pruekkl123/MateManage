@@ -103,7 +103,8 @@ test('ความเร็ว: หน้าแรกไม่รอ Firebase �
   await c.addInitScript(() => { window.__MM_EMULATOR = true; });
   const p = await c.newPage(); sdkDelay = 5000;
   await p.goto('http://127.0.0.1:8123/'); await p.waitForSelector('#house', { timeout: 2500 });
-  await p.waitForFunction(async () => (await (await caches.open('mm-static-1')).keys()).some(k => k.url.includes('firebase.js')), null, { timeout: 20000 });
+  const cached = () => p.evaluate(async () => (await (await caches.open('mm-static-1')).keys()).some(k => k.url.includes('firebase.js')));
+  for (let i = 0; !(await cached()); i++) { assert.ok(i < 100, 'SDK ไม่ถูกเก็บลงเครื่อง'); await p.waitForTimeout(200); }
   sdkDelay = 0; const n = sdkHits; assert.ok(n > 0);
   await p.reload(); await p.click('#house'); await p.waitForFunction(() => window.FB);
   assert.equal(sdkHits, n);

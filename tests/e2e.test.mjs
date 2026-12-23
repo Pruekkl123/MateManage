@@ -8,7 +8,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc, getDocs, setDoc, collection } from 'firebase/firestore';
 
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
-let env, srv, browser;
+let env, srv, browser, sdkHits = 0, sdkDelay = 0;
 const root = f => env.withSecurityRulesDisabled(c => f(c.firestore()));
 const PIC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const OLD = { code: '1234', members: 'หนึ่ง, สอง', tasks: [
@@ -22,6 +22,7 @@ before(async () => {
   await root(d => setDoc(doc(d, 'organizations', 'บ้านเดิม'), OLD));
   srv = http.createServer(async (q, r) => {
     const f = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\/$/, '/index.html');
+    if (f.endsWith('/firebase.js')) { sdkHits++; await new Promise(k => setTimeout(k, sdkDelay)); }
     try { const b = await readFile('..' + f); r.writeHead(200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); }
   }).listen(8123, '127.0.0.1');
   browser = await chromium.launch();
@@ -100,12 +101,12 @@ test('ข้อมูลเดิมย้ายครบ และต้นฉ�
 test('ความเร็ว: หน้าแรกไม่รอ Firebase และครั้งต่อไปใช้ไฟล์ในเครื่อง', async () => {
   const c = await browser.newContext({ bypassCSP: true, viewport: { width: 375, height: 812 } });
   await c.addInitScript(() => { window.__MM_EMULATOR = true; });
-  const p = await c.newPage(); let sdk = 0;
-  await c.route('**/vendor/firebase.js*', async r => { sdk++; if (sdk === 1) await new Promise(k => setTimeout(k, 4000)); await r.continue(); });
+  const p = await c.newPage(); sdkDelay = 5000;
   await p.goto('http://127.0.0.1:8123/'); await p.waitForSelector('#house', { timeout: 2500 });
   await p.waitForFunction(async () => (await (await caches.open('mm-static-1')).keys()).some(k => k.url.includes('firebase.js')), null, { timeout: 20000 });
-  await p.reload(); const n = sdk; await p.click('#house'); await p.waitForFunction(() => window.FB);
-  assert.equal(sdk, n);
+  sdkDelay = 0; const n = sdkHits; assert.ok(n > 0);
+  await p.reload(); await p.click('#house'); await p.waitForFunction(() => window.FB);
+  assert.equal(sdkHits, n);
   await c.close();
 });
 test('บ้านที่มีงานเก่าเยอะ: งานค้างมาครบ งานเสร็จดึงเฉพาะล่าสุด', async () => {

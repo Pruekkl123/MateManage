@@ -130,7 +130,7 @@
     const take = () => { input.value.split(/[,\n]/).map(s => s.trim().slice(0, 60)).filter(Boolean).forEach(n => { if (!list.includes(n)) list.push(n); }); input.value = ''; draw(); };
     input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); take(); } });
     input.addEventListener('input', () => { if (input.value.includes(',')) take(); });
-    input.addEventListener('blur', take);
+    // ไม่เพิ่มชื่อตอน blur เพราะปุ่มด้านล่างจะขยับหนีนิ้วขณะกด ชื่อที่พิมพ์ค้างจะถูกเก็บตอนกดส่งแทน
     const f = field('สมาชิกในบ้านหรือทีม', input, 'ใส่ชื่อตัวเองด้วย เพิ่มหรือแก้ทีหลังได้');
     f.insertBefore(chips, f.children[1]);
     return { el: f, get: () => { take(); return list; } };

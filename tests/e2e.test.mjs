@@ -8,7 +8,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc, getDocs, setDoc, collection } from 'firebase/firestore';
 
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
-let env, srv, browser;
+let env, srv, browser, sdkHits = 0, sdkDelay = 0;
 const root = f => env.withSecurityRulesDisabled(c => f(c.firestore()));
 const PIC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const OLD = { code: '1234', members: 'หนึ่ง, สอง', tasks: [
@@ -22,6 +22,7 @@ before(async () => {
   await root(d => setDoc(doc(d, 'organizations', 'บ้านเดิม'), OLD));
   srv = http.createServer(async (q, r) => {
     const f = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\/$/, '/index.html');
+    if (f.endsWith('/firebase.js')) { sdkHits++; await new Promise(k => setTimeout(k, sdkDelay)); }
     try { const b = await readFile('..' + f); r.writeHead(200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); }
   }).listen(8123, '127.0.0.1');
   browser = await chromium.launch();
@@ -95,6 +96,31 @@ test('ข้อมูลเดิมย้ายครบ และต้นฉ�
   const c = await root2(d => getDocs(collection(d, 'houses', 'บ้านเดิม', 'contracts')));
   assert.deepEqual(c.map(x => x.fileData).sort(), OLD.contracts.map(x => x.fileData).sort());
   const q = await open(); await login(q, 'บ้านเดิม', '1234'); await q.getByText('Mate Code ไม่ถูกต้อง').waitFor();
+});
+
+test('ความเร็ว: หน้าแรกไม่รอ Firebase และครั้งต่อไปใช้ไฟล์ในเครื่อง', async () => {
+  const c = await browser.newContext({ bypassCSP: true, viewport: { width: 375, height: 812 } });
+  await c.addInitScript(() => { window.__MM_EMULATOR = true; });
+  const p = await c.newPage(); sdkDelay = 5000;
+  await p.goto('http://127.0.0.1:8123/'); await p.waitForSelector('#house', { timeout: 2500 });
+  const cached = () => p.evaluate(async () => (await (await caches.open('mm-static-1')).keys()).some(k => k.url.includes('firebase.js')));
+  for (let i = 0; !(await cached()); i++) { assert.ok(i < 100, 'SDK ไม่ถูกเก็บลงเครื่อง'); await p.waitForTimeout(200); }
+  sdkDelay = 0; const n = sdkHits; assert.ok(n > 0);
+  await p.reload(); await p.click('#house'); await p.waitForFunction(() => window.FB);
+  assert.equal(sdkHits, n);
+  await c.close();
+});
+test('บ้านที่มีงานเก่าเยอะ: งานค้างมาครบ งานเสร็จดึงเฉพาะล่าสุด', async () => {
+  const p = await open(); await login(p, 'บ้านใหญ่', 'mate-code-9'); await h1(p, 'สร้างบ้านใหม่');
+  await p.fill('#head', 'head-code-9'); await p.getByPlaceholder('พิมพ์ชื่อแล้วกด Enter').fill('เอ'); await p.click('.primary'); await who(p, 'เอ'); await h1(p, 'เคลียร์หมดแล้ว');
+  const t = new Date();
+  await root(async d => { const a = Object.keys((await getDoc(doc(d, 'houses', 'บ้านใหญ่', 'meta/people'))).data().people)[0];
+    for (let i = 0; i < 260; i++) await setDoc(doc(d, 'houses', 'บ้านใหญ่', 'tasks', 'x' + i), { text: 'งาน ' + i, place: '', note: '', due: '', time: '', assignees: [a], priority: 'normal', status: i < 130 ? 'todo' : 'done', by: 'เอ', byId: a, createdBy: '', createdAt: t, updatedAt: t, doneAt: i < 130 ? null : new Date(t - i * 1000), doneBy: '', lastLog: '' }); });
+  await p.reload(); await p.locator('h2', { hasText: 'ไม่มีกำหนด' }).locator('small', { hasText: '130' }).waitFor();
+  await p.locator('summary', { hasText: 'เสร็จแล้ว 100' }).click(); await p.locator('details .task', { hasText: 'งาน 130' }).waitFor();
+  assert.equal(await p.locator('details .task').count(), 30);
+  await p.locator('details .tick').first().click(); await p.locator('h2 small', { hasText: '131' }).waitFor();
+  assert.equal(await p.locator('details').getAttribute('open'), '');
 });
 
 test('ยังไม่ติดตั้ง Rules: เว็บต้องไม่ยอมให้ใช้งาน', async () => {

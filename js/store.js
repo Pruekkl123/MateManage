@@ -11,14 +11,34 @@
     messagingSenderId: '20602826781',
     appId: '1:20602826781:web:ffc92a129853d1631956f4'
   };
-  const ITER = 600000;
-  const F = window.FB;
-  const app = F.initializeApp(config);
-  const auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence] });
-  const db = F.getFirestore(app);
-  if (location.hostname === '127.0.0.1' && window.__MM_EMULATOR) {
-    F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-    F.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  const ITER = 600000, RECENT = 100;
+  const SDK = 'vendor/firebase.js?v=13.5.1';
+  let F, auth, db;
+
+  // โหลด Firebase แยกทีหลัง หน้าแรกจึงขึ้นได้โดยไม่ต้องรอไฟล์ใหญ่
+  let sdk;
+  function load() {
+    if (!sdk) {
+      sdk = new Promise((ok, no) => {
+        ['https://firestore.googleapis.com', 'https://identitytoolkit.googleapis.com'].forEach(href => {
+          const l = document.createElement('link'); l.rel = 'preconnect'; l.href = href; l.crossOrigin = ''; document.head.append(l);
+        });
+        const el = document.createElement('script'); el.src = SDK; el.onload = ok;
+        el.onerror = () => { el.remove(); no(new StoreError('offline')); };
+        document.head.append(el);
+      }).then(() => {
+        F = window.FB;
+        const app = F.initializeApp(config);
+        auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence] });
+        db = F.getFirestore(app);
+        if (location.hostname === '127.0.0.1' && window.__MM_EMULATOR) {
+          F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+          F.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+        }
+      });
+      sdk.catch(() => { sdk = null; });
+    }
+    return sdk;
   }
 
   class StoreError extends Error { constructor(code, extra) { super(code); this.code = code; Object.assign(this, extra); } }
@@ -50,44 +70,60 @@
     return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: saltBytes, iterations: iter }, key, 256));
   }
 
-  let ready;
+  let ready, signing;
+  function signIn() {
+    if (!signing) {
+      signing = (async () => {
+        await load();
+        await auth.authStateReady();
+        if (!auth.currentUser) await run(F.signInAnonymously(auth));
+      })();
+      signing.catch(() => { signing = null; });
+    }
+    return signing;
+  }
+  // ถ้าอ่านที่เก็บรหัสได้ แปลว่ายังไม่ได้ติดตั้ง Rules — ห้ามส่งรหัสหรือใช้งานต่อเด็ดขาด
   function connect() {
     if (!ready) {
       ready = (async () => {
-        await auth.authStateReady();
-        if (!auth.currentUser) await run(F.signInAnonymously(auth));
-        // ถ้าอ่านที่เก็บรหัสได้ แปลว่ายังไม่ได้ติดตั้ง Rules — ห้ามใช้งานต่อเด็ดขาด
-        let open = true;
+        await signIn();
         try { await within(F.getDoc(D('houses', 'rules-check', 'private', 'keys'))); }
-        catch (e) { if (denied(e)) open = false; else throw wrap(e); }
-        if (open) throw new StoreError('setup');
+        catch (e) { if (denied(e)) return; throw wrap(e); }
+        throw new StoreError('setup');
       })();
       ready.catch(() => { ready = null; });
     }
     return ready;
+  }
+  // อ่านข้อมูลพร้อมกับตรวจ Rules เพื่อลดรอบรับส่ง แต่ผลจะใช้ได้ต่อเมื่อ Rules ผ่านแล้วเท่านั้น
+  async function checked(read) {
+    const ok = connect(); ok.catch(() => {});
+    await signIn();
+    const r = read(); r.catch(() => {});
+    await ok;
+    return r;
   }
 
   const validName = n => n.length > 0 && n.length <= 80 && !n.includes('/') && !/^\.{1,2}$/.test(n) && !/^__.*__$/.test(n);
 
   // 'house' = มีแล้ว, 'legacy' = มีข้อมูลเดิมรออัปเกรด, 'none' = ยังไม่มี
   async function peek(name) {
-    await connect();
     if (!validName(name)) throw new StoreError('bad-name');
-    const snap = await run(F.getDoc(D('houses', name)));
-    if (snap.exists()) return { kind: 'house', data: snap.data() };
-    try {
-      const old = await within(F.getDoc(D('organizations', name)));
-      return { kind: old.exists() ? 'legacy' : 'none' };
-    } catch (e) { if (denied(e)) return { kind: 'legacy' }; throw wrap(e); }
+    return checked(async () => {
+      const old = within(F.getDoc(D('organizations', name))).then(o => o.exists() ? 'legacy' : 'none', e => { if (denied(e)) return 'legacy'; throw wrap(e); });
+      old.catch(() => {});
+      const snap = await run(F.getDoc(D('houses', name)));
+      return snap.exists() ? { kind: 'house', data: snap.data() } : { kind: await old };
+    });
   }
 
-  async function guess(fields) {
+  async function guess(fields, known) {
     const wait = lastGuess + 2200 - Date.now();
     if (wait > 0) await sleep(wait);
     const ref = D('guesses', uid());
     const now = F.serverTimestamp();
     const base = { mate: '', legacy: '', ...fields, at: now };
-    const cur = await run(F.getDoc(ref));
+    const cur = await (known || run(F.getDoc(ref)));
     const tries = [];
     if (!cur.exists()) tries.push({ ...base, w: now, n: 1 });
     else {
@@ -124,18 +160,21 @@
         return { kind: 'upgrade', old: old.data() };
       } catch (e) { throw denied(e) ? new StoreError('wrong-code') : wrap(e); }
     }
+    const known = run(F.getDoc(D('guesses', uid()))); known.catch(() => {});
     const mate = await hashCode(code, p.data.salt, p.data.iter);
-    await guess({ house: name, mate });
-    for (const role of ['head', 'member']) {
-      try {
-        await within(F.setDoc(D('houses', name, 'sessions', uid()), sessionDoc(role, p.data.v)));
-        forgetGuess();
-        H = name; session = { role, v: p.data.v, person: '' };
-        remember(name);
-        return { kind: 'in' };
-      } catch (e) { if (!denied(e)) throw wrap(e); }
+    await guess({ house: name, mate }, known);
+    // ลองสองสิทธิ์พร้อมกัน Rules ยอมได้แค่สิทธิ์ที่ตรงกับรหัสเท่านั้น
+    const roles = ['head', 'member'];
+    const got = await Promise.allSettled(roles.map(r => within(F.setDoc(D('houses', name, 'sessions', uid()), sessionDoc(r, p.data.v)))));
+    const k = got.findIndex(g => g.status === 'fulfilled');
+    if (k >= 0) {
+      forgetGuess();
+      H = name; session = { role: roles[k], v: p.data.v, person: '' };
+      remember(name);
+      return { kind: 'in', importing: p.data.importing };
     }
-    throw new StoreError('wrong-code');
+    const other = got.find(g => !denied(g.reason));
+    throw other ? wrap(other.reason) : new StoreError('wrong-code');
   }
 
   const remember = n => { try { n ? localStorage.setItem('mm.house', n) : localStorage.removeItem('mm.house'); if (n) localStorage.removeItem('activeOrg'); } catch (e) {} };
@@ -216,9 +255,8 @@
   async function resume() {
     const name = remembered();
     if (!name) return null;
-    await connect();
     try {
-      const [h, s] = await within(Promise.all([F.getDoc(D('houses', name)), F.getDoc(D('houses', name, 'sessions', uid()))]));
+      const [h, s] = await checked(() => within(Promise.all([F.getDoc(D('houses', name)), F.getDoc(D('houses', name, 'sessions', uid()))])));
       if (!h.exists() || !s.exists() || s.data().v !== h.data().v) { remember(''); return null; }
       H = name; session = s.data();
       return { importing: h.data().importing };
@@ -233,15 +271,33 @@
   function listen(cb) {
     stop();
     const fail = e => { if (denied(e)) { stop(); cb.kicked(); } else cb.error(wrap(e)); };
+    const tasks = F.collection(db, 'houses', H, 'tasks'), parts = [];
+    let queued = false;
+    // รวมผลของทั้งสามชุดเป็นการวาดครั้งเดียว
+    const flush = () => {
+      if (queued || !(parts[0] && parts[1] && parts[2])) return;
+      queued = true;
+      setTimeout(() => {
+        queued = false; if (!subs.length) return;
+        const all = new Map(); parts.flat().forEach(d => { const t = readTask(d), had = all.get(t.id); if (!had || had.updatedAt <= t.updatedAt) all.set(t.id, t); });
+        cb.tasks([...all.values()]);
+      }, 0);
+    };
     subs = [
       F.onSnapshot(inHouse('sessions', uid()), s => { if (!s.exists() && !s.metadata.fromCache) { stop(); cb.kicked(); } }, fail),
       F.onSnapshot(inHouse('meta', 'people'), s => { if (s.exists()) cb.people(s.data().people); }, fail),
-      F.onSnapshot(F.collection(db, 'houses', H, 'tasks'), s => cb.tasks(s.docs.map(d => {
-        const t = d.data({ serverTimestamps: 'estimate' });
-        return { id: d.id, ...t, createdAt: t.createdAt.toMillis(), updatedAt: t.updatedAt.toMillis(), doneAt: t.doneAt ? t.doneAt.toMillis() : 0 };
-      })), fail)
+      // งานที่ยังไม่เสร็จมาครบทุกงาน ส่วนที่จบแล้วดึงเท่าที่ดูบ่อย บ้านที่ใช้มานานจึงไม่เปิดช้าลงเรื่อย ๆ
+      ...[
+        F.query(tasks, F.where('status', 'in', ['todo', 'doing'])),
+        F.query(tasks, F.orderBy('doneAt', 'desc'), F.limit(RECENT)),
+        F.query(tasks, F.where('status', '==', 'cancelled'), F.limit(RECENT))
+      ].map((q, i) => F.onSnapshot(q, s => { parts[i] = s.docs; flush(); }, fail))
     ];
   }
+  const readTask = d => {
+    const t = d.data({ serverTimestamps: 'estimate' });
+    return { id: d.id, ...t, createdAt: t.createdAt.toMillis(), updatedAt: t.updatedAt.toMillis(), doneAt: t.doneAt ? t.doneAt.toMillis() : 0 };
+  };
   function stop() { subs.forEach(f => f()); subs = []; }
 
   async function writeTask(id, fields, what, isNew) {
@@ -265,9 +321,11 @@
     return s.docs.map(d => ({ ...d.data(), at: d.data().at.toMillis() })).sort((a, b) => b.at - a.at);
   }
 
-  async function contracts() {
-    const s = await run(F.getDocs(F.collection(db, 'houses', H, 'contracts')));
-    return s.docs.map(d => ({ id: d.id, ...d.data(), createdAt: d.data().createdAt.toMillis() })).sort((a, b) => b.createdAt - a.createdAt);
+  // เปิดฟังครั้งเดียว ครั้งต่อไปรับเฉพาะรายการที่เปลี่ยน ไม่โหลดรูปทั้งหมดซ้ำ
+  function watchContracts(cb, fail) {
+    subs.push(F.onSnapshot(F.collection(db, 'houses', H, 'contracts'), s => cb(s.docs.map(d => {
+      const c = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...c, createdAt: c.createdAt.toMillis() };
+    }).sort((a, b) => b.createdAt - a.createdAt)), e => fail(wrap(e))));
   }
   const addContract = (c, myName) => run(F.setDoc(inHouse('contracts', newId()), {
     title: c.title, desc: c.desc, fileData: c.fileData || null, fileType: c.fileType || null,
@@ -304,8 +362,10 @@
     if (ref) await F.deleteDoc(ref).catch(() => {});
   }
 
+  if (remembered()) load().catch(() => {});
+
   window.Store = {
-    peek, login, create, importOld, resume, choosePerson, listen, addTask, editTask, setStatus, history, contracts, addContract,
+    peek, login, create, importOld, resume, choosePerson, listen, addTask, editTask, setStatus, history, watchContracts, addContract, load, remembered,
     hideContract, savePeople, changeCodes, devices, removeDevice, logout, legacyName, newId, validName,
     get house() { return H; }, get role() { return session && session.role; }, get person() { return session ? session.person : ''; },
     forget() { stop(); remember(''); H = ''; session = null; }

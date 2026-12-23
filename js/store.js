@@ -1,0 +1,313 @@
+/* MateManage — ชั้นข้อมูล: ทุกอย่างที่คุยกับ Firebase อยู่ในไฟล์นี้ */
+(function () {
+  'use strict';
+
+  // ค่านี้เปิดเผยได้ตามปกติของเว็บ Firebase สิ่งที่กันข้อมูลคือ firestore.rules
+  const config = {
+    apiKey: 'AIzaSyBBBcmmsbpSNr9yxJFH4a5oq3D1c4AH4Cc',
+    authDomain: 'matemanage.firebaseapp.com',
+    projectId: 'matemanage',
+    storageBucket: 'matemanage.appspot.com',
+    messagingSenderId: '20602826781',
+    appId: '1:20602826781:web:ffc92a129853d1631956f4'
+  };
+  const ITER = 600000;
+  const F = window.FB;
+  const app = F.initializeApp(config);
+  const auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence] });
+  const db = F.getFirestore(app);
+  if (location.hostname === '127.0.0.1' && window.__MM_EMULATOR) {
+    F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    F.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  }
+
+  class StoreError extends Error { constructor(code, extra) { super(code); this.code = code; Object.assign(this, extra); } }
+  const denied = e => e && e.code === 'permission-denied';
+  const wrap = e => e instanceof StoreError ? e
+    : new StoreError(denied(e) ? 'denied'
+      : /unavailable|network|deadline|timeout/.test(String(e && e.code)) ? 'offline'
+      : /operation-not-allowed|configuration-not-found|admin-restricted/.test(String(e && e.code)) ? 'setup'
+      : 'unknown', { cause: e });
+
+  let H = '';            // ชื่อบ้านที่กำลังใช้
+  let session = null;    // { role, v, person }
+  let subs = [];
+  let lastGuess = 0;
+  const D = (...p) => F.doc(db, ...p);
+  const inHouse = (...p) => D('houses', H, ...p);
+  const newId = () => F.doc(F.collection(db, 'x')).id;
+  const uid = () => auth.currentUser.uid;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // เขียนตอนเน็ตหลุดจะค้างเงียบ ๆ จึงต้องมีเวลาจำกัด และไม่ขึ้นว่าสำเร็จถ้ายังไม่สำเร็จจริง
+  const within = (p, ms = 15000) => Promise.race([p, sleep(ms).then(() => { throw new StoreError('offline'); })]);
+  const run = async p => { try { return await within(p); } catch (e) { throw wrap(e); } };
+
+  const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  async function hashCode(code, salt, iter) {
+    const raw = new TextEncoder().encode(code.trim());
+    const key = await crypto.subtle.importKey('raw', raw, 'PBKDF2', false, ['deriveBits']);
+    const saltBytes = new Uint8Array(salt.match(/../g).map(x => parseInt(x, 16)));
+    return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: saltBytes, iterations: iter }, key, 256));
+  }
+
+  let ready;
+  function connect() {
+    if (!ready) {
+      ready = (async () => {
+        await auth.authStateReady();
+        if (!auth.currentUser) await run(F.signInAnonymously(auth));
+        // ถ้าอ่านที่เก็บรหัสได้ แปลว่ายังไม่ได้ติดตั้ง Rules — ห้ามใช้งานต่อเด็ดขาด
+        let open = true;
+        try { await within(F.getDoc(D('houses', 'rules-check', 'private', 'keys'))); }
+        catch (e) { if (denied(e)) open = false; else throw wrap(e); }
+        if (open) throw new StoreError('setup');
+      })();
+      ready.catch(() => { ready = null; });
+    }
+    return ready;
+  }
+
+  const validName = n => n.length > 0 && n.length <= 80 && !n.includes('/') && !/^\.{1,2}$/.test(n) && !/^__.*__$/.test(n);
+
+  // 'house' = มีแล้ว, 'legacy' = มีข้อมูลเดิมรออัปเกรด, 'none' = ยังไม่มี
+  async function peek(name) {
+    await connect();
+    if (!validName(name)) throw new StoreError('bad-name');
+    const snap = await run(F.getDoc(D('houses', name)));
+    if (snap.exists()) return { kind: 'house', data: snap.data() };
+    try {
+      const old = await within(F.getDoc(D('organizations', name)));
+      return { kind: old.exists() ? 'legacy' : 'none' };
+    } catch (e) { if (denied(e)) return { kind: 'legacy' }; throw wrap(e); }
+  }
+
+  async function guess(fields) {
+    const wait = lastGuess + 2200 - Date.now();
+    if (wait > 0) await sleep(wait);
+    const ref = D('guesses', uid());
+    const now = F.serverTimestamp();
+    const base = { mate: '', legacy: '', ...fields, at: now };
+    const cur = await run(F.getDoc(ref));
+    const tries = [];
+    if (!cur.exists()) tries.push({ ...base, w: now, n: 1 });
+    else {
+      const c = cur.data();
+      const inc = { ...base, w: c.w, n: c.n + 1 }, reset = { ...base, w: now, n: 1 };
+      if (Date.now() - c.w.toMillis() > 15 * 60000) tries.push(reset, inc); else tries.push(inc, reset);
+    }
+    for (const t of tries) {
+      try { await within(F.setDoc(ref, t)); lastGuess = Date.now(); return; }
+      catch (e) { if (!denied(e)) throw wrap(e); }
+    }
+    const c = cur.data();
+    if (c.n < 8) { await sleep(2200); throw new StoreError('slow-down'); }
+    throw new StoreError('locked', { minutes: Math.max(1, Math.ceil((c.w.toMillis() + 15 * 60000 - Date.now()) / 60000)) });
+  }
+  const forgetGuess = () => F.updateDoc(D('guesses', uid()), { mate: '', legacy: '' }).catch(() => {});
+
+  function deviceName() {
+    const u = navigator.userAgent;
+    const os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'อุปกรณ์อื่น';
+    const br = /Edg\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Chrome|CriOS/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'เบราว์เซอร์';
+    return `${os} · ${br}`;
+  }
+  const sessionDoc = (role, v) => ({ role, v, person: '', device: deviceName(), at: F.serverTimestamp() });
+
+  // คืนค่า { kind:'in' } | { kind:'none' } | { kind:'upgrade', old }
+  async function login(name, code) {
+    const p = await peek(name);
+    if (p.kind === 'none') return { kind: 'none' };
+    if (p.kind === 'legacy') {
+      await guess({ house: name, legacy: code.trim() });
+      try {
+        const old = await within(F.getDoc(D('organizations', name)));
+        return { kind: 'upgrade', old: old.data() };
+      } catch (e) { throw denied(e) ? new StoreError('wrong-code') : wrap(e); }
+    }
+    const mate = await hashCode(code, p.data.salt, p.data.iter);
+    await guess({ house: name, mate });
+    for (const role of ['head', 'member']) {
+      try {
+        await within(F.setDoc(D('houses', name, 'sessions', uid()), sessionDoc(role, p.data.v)));
+        forgetGuess();
+        H = name; session = { role, v: p.data.v, person: '' };
+        remember(name);
+        return { kind: 'in' };
+      } catch (e) { if (!denied(e)) throw wrap(e); }
+    }
+    throw new StoreError('wrong-code');
+  }
+
+  const remember = n => { try { n ? localStorage.setItem('mm.house', n) : localStorage.removeItem('mm.house'); if (n) localStorage.removeItem('activeOrg'); } catch (e) {} };
+  const remembered = () => { try { return localStorage.getItem('mm.house') || ''; } catch (e) { return ''; } };
+  const legacyName = () => { try { return localStorage.getItem('activeOrg') || ''; } catch (e) { return ''; } };
+
+  const uniq = a => [...new Set(a.map(s => String(s).trim()).filter(Boolean))];
+
+  async function create(name, mateCode, headCode, names, old) {
+    await connect();
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    const [mate, head] = await Promise.all([hashCode(mateCode, salt, ITER), hashCode(headCode, salt, ITER)]);
+    const people = {};
+    uniq(names).forEach(n => { people[newId()] = { n, off: false }; });
+    if (old) { // ชื่อที่อยู่ในงานเดิมแต่ถูกเอาออกจากรายชื่อแล้ว ต้องยังอยู่ ไม่งั้นงานจะไม่มีเจ้าของ
+      const have = new Set(uniq(names));
+      uniq((old.tasks || []).flatMap(t => [].concat(t.assignees || t.assignee || []))).forEach(n => {
+        if (!have.has(n)) people[newId()] = { n, off: true };
+      });
+    }
+    const b = F.writeBatch(db);
+    b.set(D('houses', name), { salt, iter: ITER, v: 1, importing: !!old, createdAt: F.serverTimestamp() });
+    b.set(D('houses', name, 'private', 'keys'), { mate, head });
+    b.set(D('houses', name, 'sessions', uid()), sessionDoc('head', 1));
+    b.set(D('houses', name, 'meta', 'people'), { people });
+    try { await within(b.commit()); }
+    catch (e) { throw denied(e) ? new StoreError(old ? 'expired' : 'taken') : wrap(e); }
+    forgetGuess();
+    H = name; session = { role: 'head', v: 1, person: '' };
+    remember(name);
+  }
+
+  // ย้ายข้อมูลเดิม: คัดลอกเท่านั้น ใช้ id คงที่ จึงทำซ้ำได้ถ้าหลุดกลางทาง ต้นฉบับใน organizations ไม่ถูกแตะ
+  async function importOld(onStep) {
+    const old = (await run(F.getDoc(D('organizations', H)))).data() || {};
+    const people = (await run(F.getDoc(inHouse('meta', 'people')))).data().people;
+    const idOf = {};
+    Object.entries(people).forEach(([id, p]) => { if (!idOf[p.n] || !p.off) idOf[p.n] = id; });
+    const when = id => (Number(id) > 1e12 && Number(id) < 4e12) ? F.Timestamp.fromMillis(Number(id)) : F.Timestamp.now();
+    const tasks = old.tasks || [], contracts = old.contracts || [], total = tasks.length + contracts.length;
+    let done = 0;
+    for (let i = 0; i < tasks.length; i += 100) {
+      const b = F.writeBatch(db);
+      tasks.slice(i, i + 100).forEach((t, k) => {
+        const rawDue = String(t.dueDate || '').replace('📅', '').trim();
+        const iso = /^\d{4}-\d{2}-\d{2}$/.test(rawDue);
+        b.set(inHouse('tasks', 'old-' + (i + k)), {
+          text: String(t.text || '(ไม่มีชื่องาน)'),
+          place: t.location && t.location !== 'ไม่ระบุสถานที่' ? String(t.location) : '',
+          note: rawDue && !iso ? 'กำหนดเดิม: ' + rawDue : '',
+          due: iso ? rawDue : '', time: '',
+          assignees: uniq([].concat(t.assignees || t.assignee || [])).map(n => idOf[n]).filter(Boolean),
+          priority: /ด่วน/.test(String(t.priority || '')) ? 'urgent' : 'normal', status: 'todo',
+          by: t.assigner ? String(t.assigner) : 'ไม่ระบุ', byId: idOf[String(t.assigner || '').trim()] || '', createdBy: '',
+          createdAt: when(t.id), updatedAt: F.serverTimestamp(), doneAt: null, doneBy: '', lastLog: ''
+        });
+      });
+      await run(b.commit());
+      done = Math.min(i + 100, tasks.length); onStep(done, total);
+    }
+    for (let i = 0; i < contracts.length; i++) {
+      const c = contracts[i];
+      await run(F.setDoc(inHouse('contracts', 'old-' + i), {
+        title: String(c.title || ''), desc: String(c.desc || ''), fileData: c.fileData || null, fileType: c.fileType || null,
+        by: '', byId: '', createdAt: when(c.id), hidden: false
+      }));
+      onStep(++done, total);
+    }
+    // นับให้ครบก่อนปิดการย้าย
+    const [nt, nc] = await Promise.all([run(F.getDocs(F.collection(db, 'houses', H, 'tasks'))), run(F.getDocs(F.collection(db, 'houses', H, 'contracts')))]);
+    const got = s => s.docs.filter(d => d.id.startsWith('old-')).length;
+    if (got(nt) !== tasks.length || got(nc) !== contracts.length) throw new StoreError('import-count');
+    await run(F.updateDoc(D('houses', H), { importing: false }));
+    return { tasks: tasks.length, contracts: contracts.length };
+  }
+
+  // กลับเข้ามาใหม่: ตรวจ session กับ server ทุกครั้ง ไม่เชื่อค่าในเครื่อง
+  async function resume() {
+    const name = remembered();
+    if (!name) return null;
+    await connect();
+    try {
+      const [h, s] = await within(Promise.all([F.getDoc(D('houses', name)), F.getDoc(D('houses', name, 'sessions', uid()))]));
+      if (!h.exists() || !s.exists() || s.data().v !== h.data().v) { remember(''); return null; }
+      H = name; session = s.data();
+      return { importing: h.data().importing };
+    } catch (e) { throw wrap(e); }
+  }
+
+  async function choosePerson(id) {
+    await run(F.updateDoc(inHouse('sessions', uid()), { person: id }));
+    session.person = id;
+  }
+
+  function listen(cb) {
+    stop();
+    const fail = e => { if (denied(e)) { stop(); cb.kicked(); } else cb.error(wrap(e)); };
+    subs = [
+      F.onSnapshot(inHouse('sessions', uid()), s => { if (!s.exists() && !s.metadata.fromCache) { stop(); cb.kicked(); } }, fail),
+      F.onSnapshot(inHouse('meta', 'people'), s => { if (s.exists()) cb.people(s.data().people); }, fail),
+      F.onSnapshot(F.collection(db, 'houses', H, 'tasks'), s => cb.tasks(s.docs.map(d => {
+        const t = d.data({ serverTimestamps: 'estimate' });
+        return { id: d.id, ...t, createdAt: t.createdAt.toMillis(), updatedAt: t.updatedAt.toMillis(), doneAt: t.doneAt ? t.doneAt.toMillis() : 0 };
+      })), fail)
+    ];
+  }
+  function stop() { subs.forEach(f => f()); subs = []; }
+
+  async function writeTask(id, fields, what, isNew) {
+    const log = newId(), b = F.writeBatch(db), ref = inHouse('tasks', id);
+    const data = { ...fields, updatedAt: F.serverTimestamp(), lastLog: log };
+    if (isNew) b.set(ref, data); else b.update(ref, data);
+    b.set(inHouse('log', log), { task: id, what, who: session.person, uid: uid(), at: F.serverTimestamp() });
+    await run(b.commit());
+    return id;
+  }
+  const addTask = (f, myName) => writeTask(newId(), {
+    ...f, status: 'todo', by: myName, byId: session.person, createdBy: uid(), createdAt: F.serverTimestamp(), doneAt: null, doneBy: ''
+  }, 'create', true);
+  const editTask = (id, f) => writeTask(id, f, 'edit');
+  const setStatus = (id, status) => writeTask(id, {
+    status, doneAt: status === 'done' ? F.serverTimestamp() : null, doneBy: status === 'done' ? session.person : ''
+  }, status);
+
+  async function history(taskId) {
+    const s = await run(F.getDocs(F.query(F.collection(db, 'houses', H, 'log'), F.where('task', '==', taskId))));
+    return s.docs.map(d => ({ ...d.data(), at: d.data().at.toMillis() })).sort((a, b) => b.at - a.at);
+  }
+
+  async function contracts() {
+    const s = await run(F.getDocs(F.collection(db, 'houses', H, 'contracts')));
+    return s.docs.map(d => ({ id: d.id, ...d.data(), createdAt: d.data().createdAt.toMillis() })).sort((a, b) => b.createdAt - a.createdAt);
+  }
+  const addContract = (c, myName) => run(F.setDoc(inHouse('contracts', newId()), {
+    title: c.title, desc: c.desc, fileData: c.fileData || null, fileType: c.fileType || null,
+    by: myName, byId: session.person, createdAt: F.serverTimestamp(), hidden: false
+  }));
+  const hideContract = (id, hidden) => run(F.updateDoc(inHouse('contracts', id), { hidden }));
+
+  const savePeople = people => run(F.setDoc(inHouse('meta', 'people'), { people }));
+
+  // เปลี่ยนรหัส = ทุกเครื่องอื่นหลุดออกทันที (รหัสว่าง = ไม่เปลี่ยนรหัสนั้น)
+  async function changeCodes(mateCode, headCode) {
+    const h = (await run(F.getDoc(D('houses', H)))).data();
+    const keys = {};
+    if (mateCode) keys.mate = await hashCode(mateCode, h.salt, h.iter);
+    if (headCode) keys.head = await hashCode(headCode, h.salt, h.iter);
+    const b = F.writeBatch(db), v = h.v + 1;
+    b.update(D('houses', H), { v });
+    if (mateCode || headCode) b.update(inHouse('private', 'keys'), keys);
+    b.update(inHouse('sessions', uid()), { v });
+    try { await within(b.commit()); } catch (e) { throw denied(e) ? new StoreError('same-code') : wrap(e); }
+    session.v = v;
+  }
+  async function devices() {
+    const s = await run(F.getDocs(F.collection(db, 'houses', H, 'sessions')));
+    return s.docs.filter(d => d.data().v === session.v)
+      .map(d => ({ id: d.id, mine: d.id === uid(), ...d.data(), at: d.data().at.toMillis() })).sort((a, b) => b.at - a.at);
+  }
+  const removeDevice = id => run(F.deleteDoc(inHouse('sessions', id)));
+
+  async function logout() {
+    stop();
+    const ref = H && inHouse('sessions', uid());
+    remember(''); H = ''; session = null;
+    if (ref) await F.deleteDoc(ref).catch(() => {});
+  }
+
+  window.Store = {
+    peek, login, create, importOld, resume, choosePerson, listen, addTask, editTask, setStatus, history, contracts, addContract,
+    hideContract, savePeople, changeCodes, devices, removeDevice, logout, legacyName, newId, validName,
+    get house() { return H; }, get role() { return session && session.role; }, get person() { return session ? session.person : ''; },
+    forget() { stop(); remember(''); H = ''; session = null; }
+  };
+})();

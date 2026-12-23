@@ -1,0 +1,214 @@
+rules_version = '2';
+
+// MateManage — Security Rules
+// หลักการ: รหัสถูกตรวจที่นี่ (ฝั่ง Google) เท่านั้น เบราว์เซอร์อ่านรหัสของบ้านไม่ได้เลย
+// ข้อมูลเดิมใน organizations อ่านได้เมื่อรู้ Mate Code เดิม และไม่มีใครเขียนหรือลบได้
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function house(h) { return /databases/$(database)/documents/houses/$(h); }
+    function keysOf(h) { return /databases/$(database)/documents/houses/$(h)/private/keys; }
+    function sessionOf(h) { return /databases/$(database)/documents/houses/$(h)/sessions/$(request.auth.uid); }
+    function oldHouse(h) { return /databases/$(database)/documents/organizations/$(h); }
+    function guessPath() { return /databases/$(database)/documents/guesses/$(request.auth.uid); }
+
+    // ---------- การเดารหัส: จำกัดจำนวนครั้งต่อเครื่อง ----------
+    function freshGuess(h) {
+      return exists(guessPath())
+        && get(guessPath()).data.house == h
+        && request.time < get(guessPath()).data.at + duration.value(15, 'm');
+    }
+    function legacyOk(h) {
+      return freshGuess(h)
+        && get(guessPath()).data.legacy.size() > 0
+        && get(guessPath()).data.legacy == get(oldHouse(h)).data.code.trim();
+    }
+
+    match /guesses/{id} {
+      function shape() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['house', 'mate', 'legacy', 'at', 'w', 'n'])
+          && d.house is string && d.house.size() <= 200
+          && d.mate is string && d.mate.size() <= 64
+          && d.legacy is string && d.legacy.size() <= 200;
+      }
+      allow get: if signedIn() && id == uid();
+      allow create: if signedIn() && id == uid() && shape()
+        && request.resource.data.at == request.time
+        && request.resource.data.w == request.time
+        && request.resource.data.n == 1;
+      allow update: if signedIn() && id == uid() && shape() && (
+        // ลองใหม่: ห่างกันอย่างน้อย 2 วินาที ไม่เกิน 8 ครั้งใน 15 นาที
+        (request.resource.data.at == request.time
+          && request.time > resource.data.at + duration.value(2, 's')
+          && ((request.time > resource.data.w + duration.value(15, 'm')
+                && request.resource.data.w == request.time && request.resource.data.n == 1)
+              || (request.resource.data.w == resource.data.w
+                && request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= 8)))
+        // ล้างรหัสที่พิมพ์ทิ้งหลังเข้าได้แล้ว (ไม่คืนจำนวนครั้ง)
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mate', 'legacy'])
+          && request.resource.data.mate == '' && request.resource.data.legacy == ''));
+    }
+
+    // ---------- ข้อมูลเดิม: อ่านอย่างเดียว ห้ามเขียน ห้ามลบ ----------
+    match /organizations/{h} {
+      allow get: if signedIn() && (resource == null || legacyOk(h) || isHead(h));
+    }
+
+    // ---------- สมาชิกของบ้าน ----------
+    function isMember(h) {
+      return signedIn() && exists(sessionOf(h))
+        && get(sessionOf(h)).data.v == get(house(h)).data.v;
+    }
+    function isHead(h) { return isMember(h) && get(sessionOf(h)).data.role == 'head'; }
+    function me(h) { return get(sessionOf(h)).data.person; }
+    function founding(h) { return signedIn() && !exists(house(h)) && existsAfter(house(h)); }
+    function importing(h) { return isHead(h) && get(house(h)).data.importing == true; }
+
+    match /houses/{h} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && h.size() <= 200
+        && request.resource.data.keys().hasOnly(['salt', 'iter', 'v', 'importing', 'createdAt'])
+        && request.resource.data.salt is string && request.resource.data.salt.size() == 32
+        && request.resource.data.iter is int && request.resource.data.iter >= 600000
+        && request.resource.data.v == 1
+        && request.resource.data.createdAt == request.time
+        && existsAfter(keysOf(h)) && existsAfter(sessionOf(h))
+        // ชื่อที่มีข้อมูลเดิมอยู่ ต้องรู้ Mate Code เดิมก่อนจึงอัปเกรดได้
+        && ((!exists(oldHouse(h)) && request.resource.data.importing == false)
+          || (exists(oldHouse(h)) && legacyOk(h) && request.resource.data.importing == true));
+      allow update: if isHead(h)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['v', 'importing'])
+        && request.resource.data.v in [resource.data.v, resource.data.v + 1]
+        && (request.resource.data.importing == resource.data.importing || request.resource.data.importing == false);
+
+      match /private/keys {
+        function goodKeys() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['mate', 'head'])
+            && d.mate.matches('^[0-9a-f]{64}$') && d.head.matches('^[0-9a-f]{64}$')
+            && d.mate != d.head;
+        }
+        allow read: if false;
+        allow create: if founding(h) && goodKeys();
+        allow update: if isHead(h) && goodKeys()
+          && getAfter(house(h)).data.v == get(house(h)).data.v + 1;
+      }
+
+      match /sessions/{s} {
+        function shape() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['role', 'v', 'person', 'device', 'at'])
+            && d.role in ['head', 'member']
+            && d.person is string && d.person.size() <= 40
+            && d.device is string && d.device.size() <= 60;
+        }
+        function login() {
+          let d = request.resource.data;
+          return d.at == request.time && d.person == '' && freshGuess(h)
+            && d.v == get(house(h)).data.v
+            && ((d.role == 'member' && get(guessPath()).data.mate == get(keysOf(h)).data.mate)
+              || (d.role == 'head' && get(guessPath()).data.mate == get(keysOf(h)).data.head));
+        }
+        allow get: if signedIn() && s == uid();
+        allow list: if isHead(h);
+        allow create: if signedIn() && s == uid() && shape()
+          && ((founding(h) && request.resource.data.v == 1 && request.resource.data.role == 'head'
+                && request.resource.data.person == '' && request.resource.data.at == request.time)
+              || login());
+        allow update: if signedIn() && s == uid() && shape() && (
+          login()
+          || (isMember(h) && resource.data.person == ''
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['person'])
+            && request.resource.data.person in get(/databases/$(database)/documents/houses/$(h)/meta/people).data.people)
+          || (isHead(h) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['v'])
+            && request.resource.data.v == getAfter(house(h)).data.v));
+        allow delete: if signedIn() && (s == uid() || isHead(h));
+      }
+
+      match /meta/people {
+        function goodPeople() {
+          return request.resource.data.keys().hasOnly(['people'])
+            && request.resource.data.people is map
+            && request.resource.data.people.size() >= 1 && request.resource.data.people.size() <= 200;
+        }
+        allow get: if isMember(h);
+        allow create: if founding(h) && goodPeople();
+        // เอาชื่อออกคือซ่อน ไม่ใช่ลบ งานเก่าจึงยังรู้ว่าเป็นของใคร
+        allow update: if isHead(h) && goodPeople()
+          && request.resource.data.people.keys().hasAll(resource.data.people.keys());
+      }
+
+      match /tasks/{t} {
+        function goodTask() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['text', 'place', 'note', 'due', 'time', 'assignees', 'priority', 'status',
+                                   'by', 'byId', 'createdBy', 'createdAt', 'updatedAt', 'doneAt', 'doneBy', 'lastLog'])
+            && d.text is string && d.text.size() >= 1 && d.text.size() <= 2000
+            && d.place is string && d.place.size() <= 2000
+            && d.note is string && d.note.size() <= 4000
+            && d.due.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+            && d.time.matches('^([0-9]{2}:[0-9]{2})?$')
+            && d.assignees is list && d.assignees.size() <= 200
+            && d.priority in ['normal', 'urgent']
+            && d.status in ['todo', 'doing', 'done', 'cancelled']
+            && d.updatedAt == request.time;
+        }
+        // ทุกการเปลี่ยนแปลงต้องมาพร้อมบันทึกประวัติใหม่เสมอ
+        function logged() {
+          let p = /databases/$(database)/documents/houses/$(h)/log/$(request.resource.data.lastLog);
+          return !exists(p) && existsAfter(p) && getAfter(p).data.task == t;
+        }
+        allow read: if isMember(h);
+        allow create: if goodTask() && (
+          (isMember(h) && me(h) != '' && logged()
+            && request.resource.data.byId == me(h) && request.resource.data.createdBy == uid()
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.status == 'todo' && request.resource.data.assignees.size() >= 1)
+          || importing(h));
+        allow update: if isMember(h) && me(h) != '' && goodTask() && logged()
+          && request.resource.data.by == resource.data.by
+          && request.resource.data.byId == resource.data.byId
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (isHead(h) || resource.data.byId == me(h)
+            || (me(h) in resource.data.assignees
+              && resource.data.status != 'cancelled' && request.resource.data.status != 'cancelled'
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'doneAt', 'doneBy', 'updatedAt', 'lastLog'])));
+        // ไม่มี delete: ยกเลิกงาน = status 'cancelled'
+      }
+
+      match /log/{l} {
+        allow read: if isMember(h);
+        allow create: if isMember(h) && me(h) != ''
+          && request.resource.data.keys().hasOnly(['task', 'what', 'who', 'uid', 'at'])
+          && request.resource.data.who == me(h) && request.resource.data.uid == uid()
+          && request.resource.data.at == request.time
+          && request.resource.data.task is string && request.resource.data.task.size() <= 60
+          && request.resource.data.what in ['create', 'edit', 'todo', 'doing', 'done', 'cancelled'];
+      }
+
+      match /contracts/{c} {
+        allow read: if isMember(h);
+        allow create: if request.resource.data.keys().hasOnly(
+              ['title', 'desc', 'fileData', 'fileType', 'by', 'byId', 'createdAt', 'hidden'])
+          && request.resource.data.title is string && request.resource.data.desc is string
+          && request.resource.data.hidden == false
+          && (importing(h)
+            || (isMember(h) && me(h) != '' && request.resource.data.byId == me(h)
+              && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 200
+              && request.resource.data.desc.size() <= 10000
+              && request.resource.data.createdAt == request.time
+              && request.resource.data.fileType in [null, 'image', 'video']));
+        // หัวหน้าซ่อน/กู้คืนได้ แต่แก้เนื้อหาหรือลบไม่ได้
+        allow update: if isHead(h)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden'])
+          && request.resource.data.hidden is bool;
+      }
+    }
+  }
+}

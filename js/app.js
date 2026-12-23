@@ -1,11 +1,12 @@
 /* MateManage — หน้าจอทั้งหมด (สร้างด้วย DOM ล้วน ไม่ใช้ innerHTML กับข้อมูลผู้ใช้) */
 (function () {
   'use strict';
-  const VERSION = '2.0.0';
+  const VERSION = '2.0.1';
   if (window.top !== window.self) { document.body.textContent = 'เปิด MateManage ในหน้าต่างของตัวเองเท่านั้น'; return; }
   const S = window.Store;
   const root = document.getElementById('app');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const wide = matchMedia('(min-width: 861px)'); // มือถือวาดเฉพาะช่องสถานะที่เปิดอยู่
 
   // ---------- เครื่องมือ ----------
   function h(tag, props, ...kids) {
@@ -174,7 +175,7 @@
               const r = await S.login(n, c);
               if (r.kind === 'none') return toSignup(n);
               if (r.kind === 'upgrade') return showUpgrade(n, r.old);
-              return enter();
+              return enter(r);
             }
             let bad = badCode(c, n); if (bad) return code.fail(bad);
             const hc = head.input.value.trim();
@@ -230,16 +231,16 @@
     } catch (e) { txt.textContent = why(e); again.hidden = false; }
   }
 
-  async function enter() {
-    const r = await S.resume();
+  async function enter(known) {
+    const r = known || await S.resume();
     if (!r) return showAuth();
     if (r.importing) {
       if (S.role === 'head') return showImport();
       return showAuth({ msg: 'หัวหน้ากำลังย้ายข้อมูลของบ้านนี้อยู่ ลองเข้าใหม่อีกสักครู่' });
     }
-    Object.assign(st, { people: {}, tasks: null, view: 'mine', day: '', who: '', contracts: null, devices: null });
+    Object.assign(st, { people: {}, tasks: null, view: 'mine', day: '', who: '', contracts: null, devices: null, watching: false, open: {}, more: {} }); rows.clear(); ver++;
     S.listen({
-      people: p => { st.people = p; S.person ? render() : showWho(); },
+      people: p => { st.people = p; ver++; S.person ? render() : showWho(); },
       tasks: t => { st.tasks = t; if (S.person) { render(); remind(); } },
       kicked: () => { closeAll(); showAuth({ name: '', msg: 'เครื่องนี้ถูกนำออกหรือมีการเปลี่ยนรหัส กรุณาเข้าสู่ระบบใหม่' }); },
       error: e => toast(why(e), null, true)
@@ -291,8 +292,11 @@
     if (calm.matches) return;
     if (pageChange) { main.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' }); return; }
     if (!before.size) return;
-    main.querySelectorAll('[data-id]').forEach(e => {
-      const a = before.get(e.dataset.id), b = e.getBoundingClientRect();
+    // อ่านตำแหน่งให้ครบก่อนแล้วค่อยเริ่มขยับ และขยับเฉพาะที่มองเห็น
+    const seen = r => r && r.bottom > -80 && r.top < innerHeight + 80;
+    const after = [...main.querySelectorAll('[data-id]')].map(e => [e, before.get(e.dataset.id), e.getBoundingClientRect()]);
+    after.forEach(([e, a, b]) => {
+      if (!seen(a) && !seen(b)) return;
       if (!a) e.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
       else if (Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 2)
         e.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1)' });
@@ -300,7 +304,23 @@
   }
 
   const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '99').localeCompare(b.time || '99') || (a.priority < b.priority ? 1 : -1) || a.createdAt - b.createdAt;
+  // เก็บการ์ดที่วาดแล้วไว้ใช้ซ้ำ วาดใหม่เฉพาะงานที่เปลี่ยน
+  const rows = new Map(); let ver = 0;
   function row(t, showWhoFor) {
+    const key = t.id + (showWhoFor ? '+' : ''), sig = [ver, t.updatedAt, t.status, t.doneAt, dueText(t), isLate(t), st.just === t.id].join('|'), had = rows.get(key);
+    if (had && had.sig === sig) return had.el;
+    const el = drawRow(t, showWhoFor); rows.set(key, { sig, el }); return el;
+  }
+  // แสดงทีละชุด และส่วนที่พับไว้จะยังไม่วาดจนกว่าจะเปิด
+  const STEP = 30;
+  function many(key, list, who) {
+    const n = st.more[key] || STEP;
+    return [list.slice(0, n).map(t => row(t, who)), list.length > n && h('button', { type: 'button', class: 'ghost more', onclick: () => { st.more[key] = n + STEP; render(); } }, `ดูอีก ${Math.min(STEP, list.length - n)} งาน`)];
+  }
+  function folded(key, label, list, who) {
+    return h('details', { class: 'group', open: !!st.open[key], ontoggle: e => { if (e.target.open !== !!st.open[key]) { st.open[key] = e.target.open; render(); } } }, h('summary', {}, label), st.open[key] && many(key, list, who));
+  }
+  function drawRow(t, showWhoFor) {
     const done = t.status === 'done';
     return h('article', { class: `task s-${t.status}` + (st.just === t.id && done ? ' just' : ''), 'data-id': t.id },
       h('button', { type: 'button', class: 'tick', disabled: !canMove(t), 'aria-pressed': String(done), 'aria-label': done ? `เปิดงาน ${t.text} อีกครั้ง` : `ทำเครื่องหมายว่า ${t.text} เสร็จแล้ว`, onclick: () => move(t, done ? 'todo' : 'done') }, icon('mine')),
@@ -321,7 +341,7 @@
       if (!quiet) toast({ done: 'เสร็จไปอีกหนึ่งงาน', doing: 'เริ่มทำแล้ว', todo: 'ย้ายกลับไปรอทำ', cancelled: 'ยกเลิกงานแล้ว' }[to], { label: 'เลิกทำ', run: () => move({ ...t, status: to }, from, true) });
     } catch (e) { toast(why(e), null, true); }
   }
-  const group = (title, list, cls, who) => list.length ? h('section', { class: 'group ' + (cls || '') }, h('h2', {}, title, h('small', {}, list.length)), list.map(t => row(t, who))) : null;
+  const group = (title, list, cls, who) => list.length ? h('section', { class: 'group ' + (cls || '') }, h('h2', {}, title, h('small', {}, list.length)), many(title, list, who)) : null;
   const empty = (a, b, btn) => h('div', { class: 'empty glass' }, h('strong', {}, a), h('p', {}, b), btn);
   const loading = () => h('div', { class: 'skel', 'aria-label': 'กำลังโหลด' }, h('i'), h('i'), h('i'));
 
@@ -346,7 +366,7 @@
       group('เลยกำหนด', late, 'late'), group('วันนี้', rest.filter(t => t.due === today)),
       group('ใน 3 วันนี้', rest.filter(t => t.due > today && gap(t.due) <= 3)), group('หลังจากนั้น', rest.filter(t => t.due && gap(t.due) > 3)), group('ไม่มีกำหนด', rest.filter(t => !t.due)),
       !open.length && empty('ยังไม่มีงานถึงคุณ', 'เพิ่มงานให้ตัวเองหรือคนอื่นได้จากปุ่มเพิ่มงาน'),
-      done.length ? h('details', { class: 'group' }, h('summary', {}, `เสร็จแล้ว ${done.length}`), done.slice(0, 30).map(t => row(t))) : null].filter(Boolean);
+      done.length ? folded('mydone', `เสร็จแล้ว ${done.length}`, done) : null].filter(Boolean);
   }
 
   function viewAll() {
@@ -357,8 +377,8 @@
     return [h('div', { class: 'title' }, h('h1', {}, 'งานทั้งหมด'),
       h('select', { id: 'who', 'aria-label': 'กรองตามคน', onchange: e => { st.who = e.target.value; render(); } }, h('option', { value: '' }, 'ทุกคน'), Object.entries(st.people).filter(([id, p]) => !p.off || st.tasks.some(t => t.assignees.includes(id))).map(([id, p]) => h('option', { value: id, selected: st.who === id }, p.n)))),
     h('div', { class: 'seg cols-tab', role: 'group', 'aria-label': 'เลือกสถานะ' }, cols.map(k => h('button', { type: 'button', 'aria-pressed': String(st.col === k), onclick: () => { st.col = k; render(); } }, `${STATUS[k]} ${col(k).length}`))),
-    h('div', { class: 'board' }, cols.map(k => { const l = col(k); return h('section', { class: `col c-${k}` + (st.col === k ? ' on' : '') }, h('h2', {}, STATUS[k], h('small', {}, l.length)), l.length ? l.slice(0, 100).map(t => row(t, true)) : h('p', { class: 'none' }, k === 'todo' ? 'ไม่มีงานรอทำ' : k === 'doing' ? 'ยังไม่มีใครเริ่มงาน' : 'ยังไม่มีงานที่เสร็จ')); })),
-    off.length ? h('details', { class: 'group' }, h('summary', {}, `งานที่ยกเลิก ${off.length}`), off.map(t => row(t, true))) : null].filter(Boolean);
+    h('div', { class: 'board' }, cols.filter(k => wide.matches || st.col === k).map(k => { const l = col(k); return h('section', { class: `col c-${k}` + (st.col === k ? ' on' : '') }, h('h2', {}, STATUS[k], h('small', {}, l.length)), l.length ? many(k, l, true) : h('p', { class: 'none' }, k === 'todo' ? 'ไม่มีงานรอทำ' : k === 'doing' ? 'ยังไม่มีใครเริ่มงาน' : 'ยังไม่มีงานที่เสร็จ')); })),
+    off.length ? folded('off', `งานที่ยกเลิก ${off.length}`, off, true) : null].filter(Boolean);
   }
 
   // ---------- หน้าต่าง ----------
@@ -456,19 +476,22 @@
     }
     try { localStorage.setItem('mm.seen', JSON.stringify(keep)); } catch (e) {}
   }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 1500));
   setInterval(() => { if (shell && shell.isConnected && S.person && st.tasks) { remind(); if (!document.querySelector('dialog') && (st.view === 'mine' || st.view === 'all') && !document.hidden && document.activeElement.tagName !== 'SELECT') render(); } }, 60000);
 
   // ---------- ข้อตกลง ----------
-  async function loadContracts() { try { st.contracts = await S.contracts(); } catch (e) { st.contracts = st.contracts || []; toast(why(e), null, true); } if (st.view === 'deal') render(); }
+  function loadContracts() {
+    if (st.watching) return; st.watching = true;
+    S.watchContracts(c => { st.contracts = c; if (st.view === 'deal') render(); }, e => { st.watching = false; st.contracts = st.contracts || []; toast(why(e), null, true); if (st.view === 'deal') render(); });
+  }
   const safeData = c => typeof c.fileData === 'string' && /^data:(image\/(png|jpe?g|webp|gif|heic|heif|avif|bmp)|video\/[\w.+-]+);base64,/i.test(c.fileData);
   function viewDeal() {
     const head = h('div', { class: 'title' }, h('h1', {}, 'ข้อตกลง'), h('button', { type: 'button', class: 'primary small', onclick: openDeal }, icon('plus'), 'เพิ่มข้อตกลง'));
     if (!st.contracts) return [head, loading()];
     const card = c => h('article', { class: 'deal glass', 'data-id': c.id }, h('h2', {}, c.title), c.desc && h('p', { class: 'pre' }, c.desc),
-      safeData(c) && (c.fileType === 'video' ? h('video', { src: c.fileData, controls: true, playsinline: true }) : h('img', { src: c.fileData, alt: 'ไฟล์แนบของ ' + c.title })),
+      safeData(c) && (c.fileType === 'video' ? h('video', { src: c.fileData, controls: true, playsinline: true, preload: 'metadata' }) : h('img', { src: c.fileData, alt: 'ไฟล์แนบของ ' + c.title, decoding: 'async' })),
       h('div', { class: 'deal-foot' }, h('span', {}, `${c.by ? c.by + ' ' : ''}${stamp(c.createdAt)}`),
-        isHead() && h('button', { type: 'button', class: 'link', onclick: async () => { try { await S.hideContract(c.id, !c.hidden); await loadContracts(); toast(c.hidden ? 'นำกลับมาแล้ว' : 'ซ่อนข้อตกลงแล้ว'); } catch (e) { toast(why(e), null, true); } } }, c.hidden ? 'นำกลับมา' : 'ซ่อน')));
+        isHead() && h('button', { type: 'button', class: 'link', onclick: async () => { try { await S.hideContract(c.id, !c.hidden); toast(c.hidden ? 'นำกลับมาแล้ว' : 'ซ่อนข้อตกลงแล้ว'); } catch (e) { toast(why(e), null, true); } } }, c.hidden ? 'นำกลับมา' : 'ซ่อน')));
     const show = st.contracts.filter(c => !c.hidden), hid = st.contracts.filter(c => c.hidden);
     return [head, show.length ? h('div', { class: 'deals' }, show.map(card)) : empty('ยังไม่มีข้อตกลง', 'เก็บกติกาในบ้านหรือสัญญาไว้ที่นี่ ทุกคนจะเปิดดูได้ตรงกัน'),
       isHead() && hid.length ? h('details', { class: 'group' }, h('summary', {}, `ที่ซ่อนไว้ ${hid.length}`), h('div', { class: 'deals' }, hid.map(card))) : null].filter(Boolean);
@@ -496,7 +519,7 @@
         e.preventDefault(); if (!title.input.value.trim()) return title.fail('ใส่หัวข้อก่อน'); if (!desc.input.value.trim()) return desc.fail('ใส่รายละเอียดก่อน');
         busy(save, async () => {
           try { let a = {}; if (file.input.files[0]) { try { a = await attach(file.input.files[0]); } catch (m) { return file.fail(String(m)); } }
-            await S.addContract({ title: title.input.value.trim(), desc: desc.input.value.trim(), ...a }, nameOf(me())); d.close(); toast('บันทึกข้อตกลงแล้ว'); loadContracts();
+            await S.addContract({ title: title.input.value.trim(), desc: desc.input.value.trim(), ...a }, nameOf(me())); d.close(); toast('บันทึกข้อตกลงแล้ว');
           } catch (x) { toast(why(x), null, true); }
         });
       }
@@ -544,8 +567,12 @@
         h('button', { type: 'button', class: 'ghost red', onclick: async () => { if (await ask('ออกจากระบบ', 'งานทั้งหมดยังอยู่ เข้าใหม่ได้ด้วยชื่อบ้านและรหัส', 'ออกจากระบบ')) { await S.logout(); showAuth(); } } }, 'ออกจากระบบ')), foot()].filter(Boolean);
   }
 
+  wide.addEventListener('change', () => { if (shell && shell.isConnected && st.view === 'all') render(); });
+
   // ---------- เริ่มต้น ----------
   async function boot() {
+    const name = S.remembered();
+    if (name) root.replaceChildren(h('div', { class: 'shell' }, h('header', { class: 'top' }, h('div', { class: 'house' }, h('img', { src: 'images/icon.svg', alt: '', width: 36, height: 36 }), h('strong', {}, name))), h('main', { class: 'main' }, loading())));
     try { await enter(); }
     catch (e) {
       if (e.code !== 'offline') return showAuth({ msg: why(e) });
@@ -553,4 +580,7 @@
     }
   }
   boot();
+  // คนที่ยังไม่ได้เข้า: เตรียม Firebase ตอนเริ่มแตะช่องกรอก หรือเมื่อหน้าแรกขึ้นแล้วสักครู่
+  addEventListener('focusin', () => S.load().catch(() => {}), { once: true });
+  addEventListener('load', () => setTimeout(() => S.load().catch(() => {}), 2500));
 })();

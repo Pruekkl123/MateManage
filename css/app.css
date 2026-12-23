@@ -152,6 +152,7 @@ summary { cursor: pointer; font-weight: 650; color: var(--ink-2); padding: 10px 
 .col .task { flex-wrap: wrap; }
 .col .body { flex-basis: calc(100% - 52px); }
 .col .faces { padding: 0 0 12px 60px; margin-top: -4px; }
+.more { width: 100%; margin-bottom: 10px; }
 .none { padding: 10px 6px 18px; color: var(--ink-2); font-size: 14.5px; }
 .empty { padding: 30px 24px; border-radius: 24px; text-align: center; margin-bottom: 24px; }
 .empty p { color: var(--ink-2); }
@@ -221,6 +222,7 @@ dd { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
   .tick:not(:disabled):hover .ic { border-color: var(--accent); }
 }
 @media (max-width: 860px) {
+  .sky i { animation: none; } /* พื้นหลังนิ่ง กระจกเบลอจึงไม่ต้องคำนวณใหม่ทุกเฟรม ประหยัดแบต */
   .shell { display: block; padding: 14px 16px calc(170px + env(safe-area-inset-bottom)); }
   .top { margin-bottom: 14px; }
   .meface > span:last-child { display: none; }

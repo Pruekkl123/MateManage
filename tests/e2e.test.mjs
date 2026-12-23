@@ -97,6 +97,30 @@ test('ข้อมูลเดิมย้ายครบ และต้นฉ�
   const q = await open(); await login(q, 'บ้านเดิม', '1234'); await q.getByText('Mate Code ไม่ถูกต้อง').waitFor();
 });
 
+test('ความเร็ว: หน้าแรกไม่รอ Firebase และครั้งต่อไปใช้ไฟล์ในเครื่อง', async () => {
+  const c = await browser.newContext({ bypassCSP: true, viewport: { width: 375, height: 812 } });
+  await c.addInitScript(() => { window.__MM_EMULATOR = true; });
+  const p = await c.newPage(); let sdk = 0;
+  await c.route('**/vendor/firebase.js*', async r => { sdk++; if (sdk === 1) await new Promise(k => setTimeout(k, 4000)); await r.continue(); });
+  await p.goto('http://127.0.0.1:8123/'); await p.waitForSelector('#house', { timeout: 2500 });
+  await p.waitForFunction(async () => (await (await caches.open('mm-static-1')).keys()).some(k => k.url.includes('firebase.js')), null, { timeout: 20000 });
+  await p.reload(); const n = sdk; await p.click('#house'); await p.waitForFunction(() => window.FB);
+  assert.equal(sdk, n);
+  await c.close();
+});
+test('บ้านที่มีงานเก่าเยอะ: งานค้างมาครบ งานเสร็จดึงเฉพาะล่าสุด', async () => {
+  const p = await open(); await login(p, 'บ้านใหญ่', 'mate-code-9'); await h1(p, 'สร้างบ้านใหม่');
+  await p.fill('#head', 'head-code-9'); await p.getByPlaceholder('พิมพ์ชื่อแล้วกด Enter').fill('เอ'); await p.click('.primary'); await who(p, 'เอ'); await h1(p, 'เคลียร์หมดแล้ว');
+  const t = new Date();
+  await root(async d => { const a = Object.keys((await getDoc(doc(d, 'houses', 'บ้านใหญ่', 'meta/people'))).data().people)[0];
+    for (let i = 0; i < 260; i++) await setDoc(doc(d, 'houses', 'บ้านใหญ่', 'tasks', 'x' + i), { text: 'งาน ' + i, place: '', note: '', due: '', time: '', assignees: [a], priority: 'normal', status: i < 130 ? 'todo' : 'done', by: 'เอ', byId: a, createdBy: '', createdAt: t, updatedAt: t, doneAt: i < 130 ? null : new Date(t - i * 1000), doneBy: '', lastLog: '' }); });
+  await p.reload(); await p.locator('h2', { hasText: 'ไม่มีกำหนด' }).locator('small', { hasText: '130' }).waitFor();
+  await p.locator('summary', { hasText: 'เสร็จแล้ว 100' }).click(); await p.locator('details .task', { hasText: 'งาน 130' }).waitFor();
+  assert.equal(await p.locator('details .task').count(), 30);
+  await p.locator('details .tick').first().click(); await p.locator('h2 small', { hasText: '131' }).waitFor();
+  assert.equal(await p.locator('details').getAttribute('open'), '');
+});
+
 test('ยังไม่ติดตั้ง Rules: เว็บต้องไม่ยอมให้ใช้งาน', async () => {
   const put = r => fetch('http://127.0.0.1:8080/emulator/v1/projects/matemanage:securityRules', { method: 'PUT', body: JSON.stringify({ rules: { files: [{ name: 'r', content: r }] } }) });
   assert.ok((await put("rules_version='2'; service cloud.firestore { match /databases/{d}/documents { match /{x=**} { allow read, write: if true; } } }")).ok);

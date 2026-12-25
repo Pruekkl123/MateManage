@@ -146,6 +146,12 @@ summary { cursor: pointer; font-weight: 650; color: var(--ink-2); padding: 10px 
 .soon { color: var(--soon); font-weight: 650; }
 .doing { color: var(--violet); font-weight: 650; }
 .place { overflow-wrap: anywhere; }
+.pen { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: #6c6a96; transition: background .2s, color .2s; }
+.pen .ic { width: 18px; height: 18px; }
+.can-edit { padding-right: 6px; }
+.end { display: flex; gap: 8px; }
+.end .ghost { flex: 1; min-height: 46px; border-radius: 14px; }
+.end .primary { flex: 2; }
 .faces { display: flex; align-items: center; padding-left: 10px; }
 .faces .face { width: 30px; height: 30px; font-size: 13px; margin-left: -8px; }
 .faces small { margin-left: 4px; }
@@ -155,6 +161,7 @@ summary { cursor: pointer; font-weight: 650; color: var(--ink-2); padding: 10px 
 .col h2 { padding: 0 6px; }
 .col .task { flex-wrap: wrap; }
 .col .body { flex-basis: calc(100% - 52px); }
+.col .can-edit .body { flex-basis: calc(100% - 96px); }
 .col .faces { padding: 0 0 12px 60px; margin-top: -4px; }
 .more { width: 100%; margin-bottom: 10px; }
 .none { padding: 10px 6px 18px; color: var(--ink-2); font-size: 14.5px; }
@@ -238,6 +245,7 @@ dd { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
   .who button:hover { transform: translateY(-2px); border-color: var(--accent); }
   .primary:hover, .fab:hover { filter: brightness(1.08); }
   .ghost:hover { background: #fff; }
+  .pen:hover { background: rgba(79, 70, 229, .1); color: var(--accent); }
   .nav button:not([aria-current]):hover, .week button:not([aria-pressed=true]):hover { background: rgba(255, 255, 255, .7); }
   .tick:not(:disabled):hover .ic { border-color: var(--accent); }
 }

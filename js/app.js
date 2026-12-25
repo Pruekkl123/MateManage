@@ -1,7 +1,7 @@
 /* MateManage — หน้าจอทั้งหมด (สร้างด้วย DOM ล้วน ไม่ใช้ innerHTML กับข้อมูลผู้ใช้) */
 (function () {
   'use strict';
-  const VERSION = '2.0.2';
+  const VERSION = '2.0.2', BUILD = '1225.2'; // เปลี่ยน BUILD ทุกครั้งที่ส่งขึ้น จะได้รู้ว่าเว็บจริงเป็นตัวไหน
   if (window.top !== window.self) { document.body.textContent = 'เปิด MateManage ในหน้าต่างของตัวเองเท่านั้น'; return; }
   const S = window.Store;
   const root = document.getElementById('app');
@@ -27,7 +27,7 @@
     home: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', plus: 'M12 5v14M5 12h14',
     close: 'M6 6l12 12M18 6L6 18', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
     pin: 'M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
-    back: 'M15 5l-7 7 7 7', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 8.5v.01', flag: 'M6 21V4h12l-3 4 3 4H6'
+    back: 'M15 5l-7 7 7 7', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 8.5v.01', flag: 'M6 21V4h12l-3 4 3 4H6', pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'
   };
   function icon(name) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -196,7 +196,7 @@
   }
   const brand = () => h('div', { class: 'brand' }, h('img', { src: 'images/icon.svg', alt: '', width: 32, height: 32 }), 'MateManage');
   const foot = () => h('footer', {}, h('a', { href: 'https://kinastudio.dpdns.org/', target: '_blank', rel: 'noopener' }, h('img', { src: 'images/partner-kina-studio.svg', alt: 'Partner with Kina Studio', width: 162, height: 24 })),
-    h('span', {}, `© ${new Date().getFullYear()} Just Studio  v${VERSION}`));
+    h('span', {}, `© ${new Date().getFullYear()} Just Studio  v${VERSION} build ${BUILD}`));
 
   function showUpgrade(name, old) {
     const nt = (old.tasks || []).length, nc = (old.contracts || []).length;
@@ -278,7 +278,36 @@
     render(true); scrollTo(0, 0);
   }
   // จำตำแหน่งการ์ดก่อนวาดใหม่ แล้วให้เลื่อนไปที่ใหม่ (FLIP) จึงเห็นว่างานย้ายไปไหน
+  // ข้อมูลที่เข้ามาระหว่างนิ้วกดค้างอยู่ ต้องรอให้กดเสร็จก่อนค่อยวาดใหม่ ไม่งั้นปุ่มถูกเปลี่ยนตัวและการกดหายไป
+  let held = false, waiting = false, holdTimer;
+  function release() { held = false; clearTimeout(holdTimer); if (waiting) { waiting = false; render(); } }
+  let downOn = null, downAt = null, clicked = false, rescued = null;
+  addEventListener('pointerdown', e => {
+    clearTimeout(holdTimer); held = true; holdTimer = setTimeout(release, 3000);
+    clicked = false; downAt = [e.clientX, e.clientY];
+    downOn = e.pointerType === 'mouse' && e.button === 0 && e.target.closest ? e.target.closest('button, summary') : null;
+  }, true);
+  addEventListener('pointercancel', release, true);
+  addEventListener('pointerup', e => {
+    clearTimeout(holdTimer); holdTimer = setTimeout(release, 350); // จอสัมผัสส่ง click ตามมาทีหลังเล็กน้อย
+    const b = downOn; downOn = null;
+    if (!b || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 12) return;
+    // เมาส์/แทร็กแพดกดและปล่อยบนปุ่มเดียวกัน แต่เบราว์เซอร์ไม่ส่ง click (เช่นกดแรงบน Mac) ให้ถือว่ากด
+    setTimeout(() => {
+      const at = document.elementFromPoint(e.clientX, e.clientY);
+      if (clicked || !b.isConnected || b.disabled || !at || at.closest('button, summary') !== b) return;
+      rescued = { b, t: Date.now() }; b.click();
+    }, 60);
+  }, true);
+  addEventListener('click', e => {
+    clicked = true;
+    if (e.isTrusted && rescued && Date.now() - rescued.t < 400 && rescued.b.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); rescued = null; return; }
+    held = false; clearTimeout(holdTimer); if (waiting) setTimeout(release, 0);
+  }, true);
+
   function render(pageChange) {
+    if (held && !pageChange && shell && shell.isConnected) { waiting = true; return; }
+    if (pageChange) waiting = false;
     ensureShell();
     const main = shell.querySelector('.main'), before = new Map();
     const typing = document.activeElement && main.contains(document.activeElement) && document.activeElement.id;
@@ -323,7 +352,8 @@
   }
   function drawRow(t, showWhoFor) {
     const done = t.status === 'done';
-    return h('article', { class: `task s-${t.status}` + (st.just === t.id && done ? ' just' : ''), 'data-id': t.id },
+    const edit = canEdit(t) && t.status !== 'cancelled';
+    return h('article', { class: `task s-${t.status}` + (edit ? ' can-edit' : '') + (st.just === t.id && done ? ' just' : ''), 'data-id': t.id },
       h('button', { type: 'button', class: 'tick', disabled: !canMove(t), 'aria-pressed': String(done), 'aria-label': done ? `เปิดงาน ${t.text} อีกครั้ง` : `ทำเครื่องหมายว่า ${t.text} เสร็จแล้ว`, onclick: () => move(t, done ? 'todo' : 'done') }, icon('mine')),
       h('button', { type: 'button', class: 'body', onclick: () => openTask(t.id) },
         h('span', { class: 'name' }, t.text),
@@ -333,6 +363,7 @@
           t.priority === 'urgent' && !done && h('span', { class: 'urgent' }, 'ด่วน'), t.status === 'doing' && h('span', { class: 'doing' }, 'กำลังทำ'), t.status === 'cancelled' && h('span', {}, 'ยกเลิกแล้ว'),
           t.pics > 0 && h('span', { 'aria-label': `มีไฟล์แนบ ${t.pics} ไฟล์` }, icon('photo'), t.pics),
           t.place && h('span', { class: 'place' }, icon('pin'), t.place))),
+      edit && h('button', { type: 'button', class: 'pen', 'aria-label': 'แก้ไข ' + t.text, onclick: () => openEditor(st.tasks.find(x => x.id === t.id) || t) }, icon('pen')),
       showWhoFor && h('span', { class: 'faces', role: 'img', 'aria-label': 'ผู้รับผิดชอบ ' + (t.assignees.map(nameOf).join(', ') || 'ไม่มี') }, t.assignees.slice(0, 3).map(face), t.assignees.length > 3 && h('small', {}, '+' + (t.assignees.length - 3))));
   }
   async function move(t, to, quiet) {
@@ -407,7 +438,7 @@
   // ---------- รูปของงาน ----------
   const media = (p, big) => p.fileType === 'video' ? h('video', { src: p.fileData, controls: big, playsinline: true, preload: 'metadata' }) : h('img', { src: p.fileData, alt: 'รูปของงาน', decoding: 'async' });
   const viewPic = p => sheet(p.fileType === 'video' ? 'วิดีโอ' : 'รูป', h('div', { class: 'big' }, media(p, true)));
-  function picsInput(t, PICS = 4, max = 450000) {
+  function picsInput(t, PICS = 4, max = 450000, changed = () => {}) {
     let keep = [], add = [], drop = [], waiting = t && t.pics > 0, working = 0;
     const list = h('div', { class: 'thumbs' }), err = h('p', { class: 'err', role: 'alert' });
     const input = h('input', { type: 'file', accept: 'image/*,video/*', multiple: true, 'aria-label': 'เพิ่มรูปหรือวิดีโอ' });
@@ -419,6 +450,7 @@
       list.replaceChildren(...keep.map(p => thumb(p, () => { keep = keep.filter(x => x !== p); drop.push(p.id); })), ...add.map(p => thumb(p, () => { add = add.filter(x => x !== p); })),
         ...Array.from({ length: working + (waiting ? t.pics : 0) }, () => h('div', { class: 'thumb wait', 'aria-label': 'กำลังเตรียมรูป' })));
       list.hidden = !list.children.length;
+      changed();
     }
     input.addEventListener('change', async () => {
       const files = [...input.files], room = PICS - keep.length - add.length; input.value = '';
@@ -437,7 +469,7 @@
   }
 
   function openEditor(t) {
-    const pics = picsInput(t);
+    const pics = picsInput(t, 4, 450000, () => refresh());
     const text = field('ต้องทำอะไร', h('input', { type: 'text', maxlength: 200, placeholder: 'เช่น ซื้อของเข้าบ้าน', value: t ? t.text : '' }));
     const due = field('วันที่', h('input', { type: 'date', value: t ? t.due : '' })), time = field('เวลา', h('input', { type: 'time', value: t ? t.time : '' }));
     const place = field('สถานที่', h('input', { type: 'text', maxlength: 200, value: t ? t.place : '' }));
@@ -452,21 +484,30 @@
       const b = h('button', { type: 'button', class: 'tool', hidden: !f.hidden, onclick: () => { f.hidden = false; b.hidden = true; f.input.focus(); } }, icon(ic), label); return b;
     };
     const tools = h('div', { class: 'tools' }, pics.btn, extra(place, 'pin', 'สถานที่'), extra(note, 'deal', 'รายละเอียด'), h('label', { class: 'tool urgent-tool' }, urgent, icon('flag'), 'งานด่วน'));
-    const save = h('button', { class: 'primary', type: 'submit' }, t ? 'บันทึก' : 'เพิ่มงาน');
+    const save = h('button', { class: 'primary', type: 'submit', hidden: !!t }, t ? 'บันทึก' : 'เพิ่มงาน');
+    const read = () => ({ text: text.input.value.trim(), due: due.input.value, time: time.input.value, place: place.input.value.trim(), note: note.input.value.trim(), priority: urgent.checked ? 'urgent' : 'normal', assignees: [...picks.querySelectorAll('input:checked')].map(i => i.value) });
+    const same = (k, a, b) => k === 'assignees' ? [...a].sort().join() === [...b].sort().join() : a === b;
+    // ส่งเฉพาะช่องที่แก้ จะได้ไม่ทับสิ่งที่คนอื่นเพิ่งแก้ในช่องอื่น
+    const diff = () => { const f = read(); if (t) for (const k of Object.keys(f)) if (same(k, f[k], t[k])) delete f[k]; return f; };
+    // แก้แล้วเปลี่ยนกลับเหมือนเดิม = ไม่มีอะไรต้องบันทึก
+    function refresh() { if (t && shown) save.hidden = !(Object.keys(diff()).length || pics.get()); }
+    let shown = false;
     const d = sheet(t ? 'แก้ไขงาน' : 'งานใหม่', h('form', {
       novalidate: true, onsubmit: e => {
         e.preventDefault();
-        const f = { text: text.input.value.trim(), due: due.input.value, time: time.input.value, place: place.input.value.trim(), note: note.input.value.trim(), priority: urgent.checked ? 'urgent' : 'normal', assignees: [...picks.querySelectorAll('input:checked')].map(i => i.value) };
+        let f = read();
         if (!f.text) return text.fail('บอกสั้น ๆ ว่าต้องทำอะไร');
         if (!f.assignees.length) { perr.textContent = 'เลือกอย่างน้อย 1 คน'; picks.querySelector('input').focus(); return; }
         if (f.time && !f.due) return due.fail('เลือกวันที่ก่อนตั้งเวลา');
         if (pics.busy()) return pics.fail('กำลังเตรียมรูป รอสักครู่แล้วกดอีกครั้ง');
         const p = pics.get();
-        if (t && !p && Object.keys(f).every(k => JSON.stringify(f[k]) === JSON.stringify(t[k]))) return d.close();
+        f = diff();
+        if (t && !p && !Object.keys(f).length) return d.close();
         if (p) f.pics = p.n;
         busy(save, async () => { try { if (t) await S.editTask(t.id, f, p); else await S.addTask(f, nameOf(me()), p); d.close(); toast(t ? 'บันทึกแล้ว' : 'เพิ่มงานแล้ว'); } catch (x) { if (x.code === 'pics-denied') pics.fail(why(x)); else toast(why(x), null, true); } });
       }
-    }, text, h('fieldset', {}, h('legend', {}, 'ใครทำ'), picks, perr), h('div', { class: 'two' }, due, time), place, note, pics.el, tools, save));
+    }, text, h('fieldset', {}, h('legend', {}, 'ใครทำ'), picks, perr), h('div', { class: 'two' }, due, time), place, note, pics.el, tools, h('div', { class: 'end' }, t && h('button', { type: 'button', class: 'ghost', onclick: () => d.close() }, 'ยกเลิก'), save)));
+    shown = true; d.addEventListener('input', refresh);
     if (!t) aim(text.input);
   }
 
@@ -480,7 +521,7 @@
       h('dl', {}, t.due && [h('dt', {}, 'กำหนด'), h('dd', {}, dueText(t))], h('dt', {}, 'ใครทำ'), h('dd', {}, t.assignees.map(nameOf).join(', ') || 'ยังไม่มีคนรับ'), h('dt', {}, 'มอบหมายโดย'), h('dd', {}, t.byId ? nameOf(t.byId) : t.by),
         t.place && [h('dt', {}, 'สถานที่'), h('dd', {}, t.place)], t.note && [h('dt', {}, 'รายละเอียด'), h('dd', { class: 'pre' }, t.note)]), shots,
       h('div', { class: 'acts' }, t.due && t.status !== 'cancelled' && h('button', { type: 'button', class: 'ghost', onclick: () => ics(t) }, 'ใส่ปฏิทิน'),
-        canEdit(t) && t.status !== 'cancelled' && h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); openEditor(t); } }, 'แก้ไข'),
+        canEdit(t) && t.status !== 'cancelled' && h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); openEditor(st.tasks.find(x => x.id === id) || t); } }, 'แก้ไขงาน'),
         canEdit(t) && (t.status === 'cancelled' ? h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); move(t, 'todo', true); } }, 'นำกลับมา')
           : h('button', { type: 'button', class: 'ghost red', onclick: () => { d.close(); move(t, 'cancelled'); } }, 'ยกเลิกงาน'))),
       h('h3', {}, 'ประวัติ'), log);

@@ -144,6 +144,18 @@ test('งาน: ต้องมีประวัติ และแยกส�
   await no(put('head', 'p1', 't1', { byId: 'p2' }, 'edit'));
   await yes(put('head', 'p1', 't1', { text: 'แก้โดยหัวหน้า' }, 'edit'));
 });
+test('รูปของงาน: เจ้าของงานหรือหัวหน้าเท่านั้น และคนนอกดูไม่ได้', async () => {
+  const pic = (o = {}) => ({ task: 't1', fileData: 'data:image/png;base64,AA', fileType: 'image', byId: 'p1', at: now(), hidden: false, ...o });
+  const F = (u, id) => doc(as(u), 'houses', H, 'files', id);
+  await yes(setDoc(F('head', 'f1'), pic()));
+  await yes(getDoc(F('two', 'f1'))); await no(getDoc(F('stranger', 'f1'))); await no(getDoc(F('oldv', 'f1')));
+  await no(setDoc(F('two', 'f2'), pic({ byId: 'p2' }))); await no(setDoc(F('two', 'f2'), pic()));
+  await no(setDoc(F('stranger', 'f2'), pic())); await no(setDoc(F('head', 'f2'), pic({ task: 'ไม่มี' })));
+  await no(setDoc(F('head', 'f2'), pic({ fileData: 'x'.repeat(950001) }))); await no(setDoc(F('head', 'f2'), pic({ fileType: 'html' })));
+  await no(updateDoc(F('two', 'f1'), { hidden: true })); await no(updateDoc(F('head', 'f1'), { fileData: 'y' })); await no(deleteDoc(F('head', 'f1')));
+  await yes(updateDoc(F('head', 'f1'), { hidden: true }));
+  await no(put('head', 'p1', 't1', { pics: 5 }, 'edit')); await yes(put('head', 'p1', 't1', { pics: 1 }, 'edit'));
+});
 test('ข้อตกลง: สมาชิกเพิ่มได้ หัวหน้าซ่อนได้ ไม่มีใครแก้หรือลบ', async () => {
   const c = { title: 'กฎ', desc: '', fileData: null, fileType: null, by: 'สอง', byId: 'p2', createdAt: now(), hidden: false };
   await yes(setDoc(doc(as('two'), 'houses', H, 'contracts/n'), c));

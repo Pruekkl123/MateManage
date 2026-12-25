@@ -267,7 +267,7 @@
       h('header', { class: 'top' }, h('div', { class: 'house' }, h('img', { src: 'images/icon.svg', alt: '', width: 36, height: 36 }), h('strong', {}, S.house)),
         h('button', { type: 'button', class: 'round bell', onclick: openBell }, icon('bell'), h('b', {})),
         h('span', { class: 'meface' })),
-      nav, h('main', { class: 'main' }), h('button', { type: 'button', class: 'fab', onclick: () => openEditor() }, icon('plus'), 'เพิ่มงาน'));
+      nav, h('main', { class: 'main' }), h('button', { type: 'button', class: 'fab', 'aria-label': 'เพิ่มงาน', onclick: () => openEditor() }, icon('plus'), h('span', {}, 'เพิ่มงาน')));
     root.replaceChildren(shell);
   }
   function go(v) {
@@ -469,6 +469,7 @@
   }
 
   function openEditor(t) {
+    let shown = false;
     const pics = picsInput(t, 4, 450000, () => refresh());
     const text = field('ต้องทำอะไร', h('input', { type: 'text', maxlength: 200, placeholder: 'เช่น ซื้อของเข้าบ้าน', value: t ? t.text : '' }));
     const due = field('วันที่', h('input', { type: 'date', value: t ? t.due : '' })), time = field('เวลา', h('input', { type: 'time', value: t ? t.time : '' }));
@@ -491,7 +492,6 @@
     const diff = () => { const f = read(); if (t) for (const k of Object.keys(f)) if (same(k, f[k], t[k])) delete f[k]; return f; };
     // แก้แล้วเปลี่ยนกลับเหมือนเดิม = ไม่มีอะไรต้องบันทึก
     function refresh() { if (t && shown) save.hidden = !(Object.keys(diff()).length || pics.get()); }
-    let shown = false;
     const d = sheet(t ? 'แก้ไขงาน' : 'งานใหม่', h('form', {
       novalidate: true, onsubmit: e => {
         e.preventDefault();

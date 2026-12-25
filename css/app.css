@@ -256,7 +256,8 @@ dd { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
   .meface > span:last-child { display: none; }
   .nav { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 6; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 6px; border-radius: 24px; background: rgba(250, 249, 255, .86); }
   .nav button { flex-direction: column; justify-content: center; gap: 1px; min-height: 54px; padding: 0 2px; font-size: 12.5px; border-radius: 18px; white-space: nowrap; }
-  .fab { right: 16px; bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .fab span { display: none; }
+  .fab { width: 56px; padding: 0; justify-content: center; right: 16px; bottom: calc(92px + env(safe-area-inset-bottom)); }
   #toasts { bottom: calc(160px + env(safe-area-inset-bottom)); }
   .cols-tab { display: flex; margin-bottom: 16px; }
   .cols-tab button { font-size: 14px; }

@@ -1,7 +1,7 @@
 /* MateManage — หน้าจอทั้งหมด (สร้างด้วย DOM ล้วน ไม่ใช้ innerHTML กับข้อมูลผู้ใช้) */
 (function () {
   'use strict';
-  const VERSION = '2.0.2', BUILD = '1225.2'; // เปลี่ยน BUILD ทุกครั้งที่ส่งขึ้น จะได้รู้ว่าเว็บจริงเป็นตัวไหน
+  const VERSION = '2.0.2', BUILD = '1225.3'; // เปลี่ยน BUILD ทุกครั้งที่ส่งขึ้น จะได้รู้ว่าเว็บจริงเป็นตัวไหน
   if (window.top !== window.self) { document.body.textContent = 'เปิด MateManage ในหน้าต่างของตัวเองเท่านั้น'; return; }
   const S = window.Store;
   const root = document.getElementById('app');
@@ -241,8 +241,8 @@
     }
     Object.assign(st, { people: {}, tasks: null, view: 'mine', day: '', who: '', contracts: null, devices: null, watching: false, open: {}, more: {} }); rows.clear(); ver++;
     S.listen({
-      people: p => { st.people = p; ver++; S.person ? render() : showWho(); },
-      tasks: t => { st.tasks = t; if (S.person) { render(); remind(); } },
+      people: p => { st.people = p; ver++; S.person ? arrive() : showWho(); },
+      tasks: t => { st.tasks = t; if (S.person) { arrive(); remind(); } },
       kicked: () => { closeAll(); showAuth({ name: '', msg: 'เครื่องนี้ถูกนำออกหรือมีการเปลี่ยนรหัส กรุณาเข้าสู่ระบบใหม่' }); },
       error: e => toast(why(e), null, true)
     });
@@ -280,12 +280,28 @@
   // จำตำแหน่งการ์ดก่อนวาดใหม่ แล้วให้เลื่อนไปที่ใหม่ (FLIP) จึงเห็นว่างานย้ายไปไหน
   // ข้อมูลที่เข้ามาระหว่างนิ้วกดค้างอยู่ ต้องรอให้กดเสร็จก่อนค่อยวาดใหม่ ไม่งั้นปุ่มถูกเปลี่ยนตัวและการกดหายไป
   let held = false, waiting = false, holdTimer;
-  function release() { held = false; clearTimeout(holdTimer); if (waiting) { waiting = false; render(); } }
+  // วาดทับตอนแอนิเมชันกำลังเล่น Chrome จะหาปุ่มไม่เจอชั่วขณะ จึงต้องรอให้จบก่อนเช่นกัน
+  let calmAt = 0, calmTimer;
+  const settle = ms => { calmAt = performance.now() + ms; };
+  let frozen = [];
+  const thaw = () => { frozen.forEach(a => { if (a.playState === 'paused') a.play(); }); frozen = []; };
+  function release() { thaw(); held = false; clearTimeout(holdTimer); if (waiting) arrive(); }
+  // ข้อมูลใหม่จากระบบ: วาดเมื่อไม่มีการกดและไม่มีแอนิเมชันค้างอยู่
+  function arrive() {
+    const left = calmAt - performance.now(), up = shell && shell.isConnected;
+    if (up && (held || left > 0)) { waiting = true; clearTimeout(calmTimer); if (left > 0) calmTimer = setTimeout(() => { if (waiting && !held) arrive(); }, left + 20); return; }
+    render();
+  }
   let press = null, rescued = null; // จำแยกทีละการกด กดเร็วติดกันจะได้ไม่ปนกัน
   addEventListener('pointerdown', e => {
     clearTimeout(holdTimer); held = true; holdTimer = setTimeout(release, 3000);
-    press = { x: e.clientX, y: e.clientY, done: false };
-    press.on = e.pointerType === 'mouse' && e.button === 0 && e.target.closest ? e.target.closest('button, summary') : null;
+    const on = t => t && t.closest ? t.closest('button, summary') : null;
+    let b = on(e.target), moved = false;
+    // แตะตอนการ์ดกำลังเลื่อน: หยุดการ์ดไว้ใต้นิ้วจนกว่าจะปล่อย (ถ้าหาปุ่มไม่เจอ ให้เข้าที่ก่อนแล้วดูใหม่)
+    const running = shell && shell.isConnected ? shell.querySelector('.main').getAnimations({ subtree: true }).filter(a => a.effect.getComputedTiming().endTime !== Infinity) : [];
+    if (running.length && b) { frozen = running; frozen.forEach(a => a.pause()); }
+    else if (running.length) { running.forEach(a => a.cancel()); calmAt = 0; b = on(document.elementFromPoint(e.clientX, e.clientY)); moved = !!b; }
+    press = { x: e.clientX, y: e.clientY, done: false, on: (e.pointerType === 'mouse' ? e.button === 0 : moved) ? b : null };
   }, true);
   addEventListener('pointercancel', release, true);
   addEventListener('pointerup', e => {
@@ -300,15 +316,15 @@
     }, 60);
   }, true);
   addEventListener('click', e => {
-    if (press) press.done = true;
+    if (press && (!press.on || press.on.contains(e.target))) press.done = true;
     if (e.isTrusted && rescued && Date.now() - rescued.t < 400 && rescued.b.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); rescued = null; return; }
-    held = false; clearTimeout(holdTimer); if (waiting) setTimeout(release, 0);
+    held = false; clearTimeout(holdTimer); setTimeout(release, 0);
   }, true);
 
   function render(pageChange) {
-    if (held && !pageChange && shell && shell.isConnected) { waiting = true; return; }
-    if (pageChange) waiting = false;
+    waiting = false; calmAt = 0;
     ensureShell();
+    shell.querySelector('.main').getAnimations({ subtree: true }).forEach(a => a.cancel());
     const main = shell.querySelector('.main'), before = new Map();
     const typing = document.activeElement && main.contains(document.activeElement) && document.activeElement.id;
     if (!pageChange) main.querySelectorAll('[data-id]').forEach(e => before.set(e.dataset.id, e.getBoundingClientRect()));
@@ -320,16 +336,18 @@
     main.replaceChildren(...[{ mine: viewMine, all: viewAll, deal: viewDeal, home: viewHome }[st.view]()].flat());
     if (typing) { const f = document.getElementById(typing); if (f) f.focus(); }
     if (calm.matches) return;
-    if (pageChange) { main.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' }); return; }
+    // ขยับเฉพาะหัวข้อ: ถ้าขยับทั้งหน้า Chrome จะหาปุ่มข้างในไม่เจอช่วงแรก กดแล้วไม่ติด
+    if (pageChange) { const t = main.querySelector('h1'); if (t) t.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' }); return; }
     if (!before.size) return;
     // อ่านตำแหน่งให้ครบก่อนแล้วค่อยเริ่มขยับ และขยับเฉพาะที่มองเห็น
     const seen = r => r && r.bottom > -80 && r.top < innerHeight + 80;
     const after = [...main.querySelectorAll('[data-id]')].map(e => [e, before.get(e.dataset.id), e.getBoundingClientRect()]);
     after.forEach(([e, a, b]) => {
       if (!seen(a) && !seen(b)) return;
-      if (!a) e.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+      if (!a || Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 2) settle(a ? 220 : 160);
+      if (!a) e.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'ease-out' });
       else if (Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 2)
-        e.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1)' });
+        e.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.9,.25,1)' });
     });
   }
 
@@ -569,12 +587,12 @@
     try { localStorage.setItem('mm.seen', JSON.stringify(keep)); } catch (e) {}
   }
   if ('serviceWorker' in navigator) addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 1500));
-  setInterval(() => { if (shell && shell.isConnected && S.person && st.tasks) { remind(); if (!document.querySelector('dialog') && (st.view === 'mine' || st.view === 'all') && !document.hidden && document.activeElement.tagName !== 'SELECT') render(); } }, 60000);
+  setInterval(() => { if (shell && shell.isConnected && S.person && st.tasks) { remind(); if (!document.querySelector('dialog') && (st.view === 'mine' || st.view === 'all') && !document.hidden && document.activeElement.tagName !== 'SELECT') arrive(); } }, 60000);
 
   // ---------- ข้อตกลง ----------
   function loadContracts() {
     if (st.watching) return; st.watching = true;
-    S.watchContracts(c => { st.contracts = c; if (st.view === 'deal') render(); }, e => { st.watching = false; st.contracts = st.contracts || []; toast(why(e), null, true); if (st.view === 'deal') render(); });
+    S.watchContracts(c => { st.contracts = c; if (st.view === 'deal') arrive(); }, e => { st.watching = false; st.contracts = st.contracts || []; toast(why(e), null, true); if (st.view === 'deal') render(); });
   }
   const safeData = c => typeof c.fileData === 'string' && /^data:(image\/(png|jpe?g|webp|gif|heic|heif|avif|bmp)|video\/[\w.+-]+);base64,/i.test(c.fileData);
   function viewDeal() {
@@ -622,7 +640,7 @@
   }
 
   // ---------- บ้านนี้ ----------
-  async function loadDevices() { try { st.devices = await S.devices(); } catch (e) { st.devices = []; } if (st.view === 'home') render(); }
+  async function loadDevices() { try { st.devices = await S.devices(); } catch (e) { st.devices = []; } if (st.view === 'home') arrive(); }
   async function savePeople(p, msg) { try { await S.savePeople(p); toast(msg); return true; } catch (e) { toast(why(e), null, true); } }
   function openPerson(id) {
     const f = field('ชื่อ', h('input', { type: 'text', maxlength: 60, value: id ? nameOf(id) : '' })), save = h('button', { class: 'primary', type: 'submit' }, id ? 'บันทึก' : 'เพิ่มสมาชิก');

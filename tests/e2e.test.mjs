@@ -75,7 +75,7 @@ test('สมัคร เข้าระบบ มอบหมายงาน �
   let storm = true;
   const rain = (async () => { while (storm) await root(async d => { for (const x of (await getDocs(collection(d, 'houses', 'บ้านใหม่', 'tasks'))).docs) await setDoc(x.ref, { updatedAt: new Date() }, { merge: true }); }); })();
   for (let i = 0; i < 12; i++) {
-    const r = await a.locator('.task .body').first().boundingBox();
+    const r = await a.evaluate(() => { const b = document.querySelector('.task .body').getBoundingClientRect(); return { x: b.x, y: b.y }; });
     await a.mouse.move(r.x + 30, r.y + 12); await a.mouse.down(); await a.waitForTimeout(110); await a.mouse.up();
     await a.waitForTimeout(80); assert.equal(await a.locator('dialog[open]').count(), 1, 'กดครั้งที่ ' + (i + 1)); await a.keyboard.press('Escape'); await a.locator('dialog').waitFor({ state: 'detached' });
   }

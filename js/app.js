@@ -281,26 +281,26 @@
   // ข้อมูลที่เข้ามาระหว่างนิ้วกดค้างอยู่ ต้องรอให้กดเสร็จก่อนค่อยวาดใหม่ ไม่งั้นปุ่มถูกเปลี่ยนตัวและการกดหายไป
   let held = false, waiting = false, holdTimer;
   function release() { held = false; clearTimeout(holdTimer); if (waiting) { waiting = false; render(); } }
-  let downOn = null, downAt = null, clicked = false, rescued = null;
+  let press = null, rescued = null; // จำแยกทีละการกด กดเร็วติดกันจะได้ไม่ปนกัน
   addEventListener('pointerdown', e => {
     clearTimeout(holdTimer); held = true; holdTimer = setTimeout(release, 3000);
-    clicked = false; downAt = [e.clientX, e.clientY];
-    downOn = e.pointerType === 'mouse' && e.button === 0 && e.target.closest ? e.target.closest('button, summary') : null;
+    press = { x: e.clientX, y: e.clientY, done: false };
+    press.on = e.pointerType === 'mouse' && e.button === 0 && e.target.closest ? e.target.closest('button, summary') : null;
   }, true);
   addEventListener('pointercancel', release, true);
   addEventListener('pointerup', e => {
     clearTimeout(holdTimer); holdTimer = setTimeout(release, 350); // จอสัมผัสส่ง click ตามมาทีหลังเล็กน้อย
-    const b = downOn; downOn = null;
-    if (!b || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 12) return;
+    const p = press, b = p && p.on;
+    if (!b || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) return;
     // เมาส์/แทร็กแพดกดและปล่อยบนปุ่มเดียวกัน แต่เบราว์เซอร์ไม่ส่ง click (เช่นกดแรงบน Mac) ให้ถือว่ากด
     setTimeout(() => {
       const at = document.elementFromPoint(e.clientX, e.clientY);
-      if (clicked || !b.isConnected || b.disabled || !at || at.closest('button, summary') !== b) return;
+      if (p.done || p !== press || !b.isConnected || b.disabled || !at || at.closest('button, summary') !== b) return;
       rescued = { b, t: Date.now() }; b.click();
     }, 60);
   }, true);
   addEventListener('click', e => {
-    clicked = true;
+    if (press) press.done = true;
     if (e.isTrusted && rescued && Date.now() - rescued.t < 400 && rescued.b.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); rescued = null; return; }
     held = false; clearTimeout(holdTimer); if (waiting) setTimeout(release, 0);
   }, true);

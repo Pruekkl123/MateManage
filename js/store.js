@@ -300,18 +300,26 @@
   };
   function stop() { subs.forEach(f => f()); subs = []; }
 
-  async function writeTask(id, fields, what, isNew) {
+  async function writeTask(id, fields, what, isNew, pics) {
     const log = newId(), b = F.writeBatch(db), ref = inHouse('tasks', id);
     const data = { ...fields, updatedAt: F.serverTimestamp(), lastLog: log };
     if (isNew) b.set(ref, data); else b.update(ref, data);
     b.set(inHouse('log', log), { task: id, what, who: session.person, uid: uid(), at: F.serverTimestamp() });
-    await run(b.commit());
+    if (!pics) { await run(b.commit()); return id; }
+    pics.add.forEach(p => b.set(inHouse('files', newId()), { task: id, fileData: p.fileData, fileType: p.fileType, byId: session.person, at: F.serverTimestamp(), hidden: false }));
+    pics.drop.forEach(f => b.update(inHouse('files', f), { hidden: true }));
+    // งานกับรูปบันทึกพร้อมกัน ได้ครบหรือไม่ได้เลย และให้เวลานานขึ้นสำหรับเน็ตมือถือ
+    try { await within(b.commit(), 90000); } catch (e) { throw denied(e) ? new StoreError('pics-denied') : wrap(e); }
     return id;
   }
-  const addTask = (f, myName) => writeTask(newId(), {
+  async function taskPics(id) {
+    const s = await run(F.getDocs(F.query(F.collection(db, 'houses', H, 'files'), F.where('task', '==', id), F.where('hidden', '==', false))));
+    return s.docs.map(d => ({ id: d.id, ...d.data(), at: d.data().at.toMillis() })).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+  }
+  const addTask = (f, myName, pics) => writeTask(newId(), {
     ...f, status: 'todo', by: myName, byId: session.person, createdBy: uid(), createdAt: F.serverTimestamp(), doneAt: null, doneBy: ''
-  }, 'create', true);
-  const editTask = (id, f) => writeTask(id, f, 'edit');
+  }, 'create', true, pics);
+  const editTask = (id, f, pics) => writeTask(id, f, 'edit', false, pics);
   const setStatus = (id, status) => writeTask(id, {
     status, doneAt: status === 'done' ? F.serverTimestamp() : null, doneBy: status === 'done' ? session.person : ''
   }, status);
@@ -365,7 +373,7 @@
   if (remembered()) load().catch(() => {});
 
   window.Store = {
-    peek, login, create, importOld, resume, choosePerson, listen, addTask, editTask, setStatus, history, watchContracts, addContract, load, remembered,
+    peek, login, create, importOld, resume, choosePerson, listen, addTask, editTask, taskPics, setStatus, history, watchContracts, addContract, load, remembered,
     hideContract, savePeople, changeCodes, devices, removeDevice, logout, legacyName, newId, validName,
     get house() { return H; }, get role() { return session && session.role; }, get person() { return session ? session.person : ''; },
     forget() { stop(); remember(''); H = ''; session = null; }

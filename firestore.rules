@@ -146,7 +146,8 @@ service cloud.firestore {
         function goodTask() {
           let d = request.resource.data;
           return d.keys().hasOnly(['text', 'place', 'note', 'due', 'time', 'assignees', 'priority', 'status',
-                                   'by', 'byId', 'createdBy', 'createdAt', 'updatedAt', 'doneAt', 'doneBy', 'lastLog'])
+                                   'by', 'byId', 'createdBy', 'createdAt', 'updatedAt', 'doneAt', 'doneBy', 'lastLog', 'pics'])
+            && d.get('pics', 0) is int && d.get('pics', 0) >= 0 && d.get('pics', 0) <= 4
             && d.text is string && d.text.size() >= 1 && d.text.size() <= 2000
             && d.place is string && d.place.size() <= 2000
             && d.note is string && d.note.size() <= 4000
@@ -180,6 +181,27 @@ service cloud.firestore {
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['status', 'doneAt', 'doneBy', 'updatedAt', 'lastLog'])));
         // ไม่มี delete: ยกเลิกงาน = status 'cancelled'
+      }
+
+      // รูปของงาน: แยกเก็บทีละรูป หน้ารายการงานจึงไม่ช้าลง
+      match /files/{f} {
+        function ownsTask(t) {
+          return isHead(h) || getAfter(/databases/$(database)/documents/houses/$(h)/tasks/$(t)).data.byId == me(h);
+        }
+        allow read: if isMember(h);
+        allow create: if isMember(h) && me(h) != ''
+          && request.resource.data.keys().hasOnly(['task', 'fileData', 'fileType', 'byId', 'at', 'hidden'])
+          && request.resource.data.task is string && request.resource.data.task.size() <= 60
+          && existsAfter(/databases/$(database)/documents/houses/$(h)/tasks/$(request.resource.data.task))
+          && ownsTask(request.resource.data.task)
+          && request.resource.data.fileData is string && request.resource.data.fileData.size() <= 950000
+          && request.resource.data.fileType in ['image', 'video']
+          && request.resource.data.byId == me(h) && request.resource.data.at == request.time
+          && request.resource.data.hidden == false;
+        // เอารูปออก = ซ่อน ไม่ลบถาวร
+        allow update: if isMember(h) && me(h) != '' && ownsTask(resource.data.task)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden'])
+          && request.resource.data.hidden is bool;
       }
 
       match /log/{l} {

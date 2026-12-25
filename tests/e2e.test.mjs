@@ -57,6 +57,25 @@ test('สมัคร เข้าระบบ มอบหมายงาน �
   await sheet(a, '.picks label').filter({ hasText: 'พ่อ' }).click(); await sheet(a, '.primary').click();
   await a.getByText('เพิ่มงานแล้ว').waitFor();
 
+  // ข้อตกลง: เปิดกล่อง กรอก แนบรูป บันทึก
+  await a.click('.nav button:nth-child(3)'); await a.click('.title .primary');
+  await sheet(a, 'input[type=text]').fill('กติกาห้องครัว'); await sheet(a, 'textarea').fill('ล้างจานหลังใช้');
+  await sheet(a, 'input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PIC.split(',')[1], 'base64') });
+  await sheet(a, '.primary').click(); await a.locator('.deal', { hasText: 'กติกาห้องครัว' }).locator('img').waitFor(); await a.locator('dialog').waitFor({ state: 'detached' });
+  // ทุกเมนูต้องเปลี่ยนหน้าจริง และข้อความบนปุ่มเลือกไม่ได้
+  for (const [n, t] of [[4, 'บ้านใหม่'], [2, 'งานทั้งหมด'], [3, 'ข้อตกลง'], [1, '']]) { await a.dblclick(`.nav button:nth-child(${n})`); await a.locator('.main h1', { hasText: t }).waitFor(); assert.equal(await a.evaluate(() => String(getSelection())), ''); }
+  // แนบรูปกับงาน
+  const png = { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PIC.split(',')[1], 'base64') };
+  await a.click('.fab'); await sheet(a, 'input[type=text] >> nth=0').fill('ซ่อมประตู');
+  await sheet(a, '.picks label').filter({ hasText: 'พ่อ' }).click(); await sheet(a, 'input[type=file]').setInputFiles([png, png]);
+  await a.waitForFunction(() => document.querySelectorAll('dialog .thumb img').length === 2);
+  await sheet(a, '.primary').click(); await a.locator('dialog').waitFor({ state: 'detached' });
+  await a.click('.nav button:nth-child(2)'); await a.locator('.task', { hasText: 'ซ่อมประตู' }).locator('.body').click();
+  await a.waitForFunction(() => document.querySelectorAll('dialog .thumb img').length === 2);
+  await sheet(a, 'button').filter({ hasText: 'แก้ไข' }).click(); await sheet(a, '.thumb button').first().click(); await sheet(a, '.primary').click(); await a.getByText('บันทึกแล้ว').waitFor();
+  await a.locator('.task', { hasText: 'ซ่อมประตู' }).locator('.body').click(); await a.waitForFunction(() => document.querySelectorAll('dialog .thumb img').length === 1);
+  await sheet(a, '.ghost.red').click(); await a.locator('dialog').waitFor({ state: 'detached' });
+
   const b = await open();
   await login(b, 'บ้านใหม่', 'wrong-code-x'); await b.getByText('Mate Code ไม่ถูกต้อง').waitFor();
   await login(b, 'บ้านใหม่', 'mate-code-1'); await h1(b, 'คุณคือใคร'); await who(b, 'พ่อ');

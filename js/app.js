@@ -1,7 +1,7 @@
 /* MateManage — หน้าจอทั้งหมด (สร้างด้วย DOM ล้วน ไม่ใช้ innerHTML กับข้อมูลผู้ใช้) */
 (function () {
   'use strict';
-  const VERSION = '2.0.1';
+  const VERSION = '2.0.2';
   if (window.top !== window.self) { document.body.textContent = 'เปิด MateManage ในหน้าต่างของตัวเองเท่านั้น'; return; }
   const S = window.Store;
   const root = document.getElementById('app');
@@ -27,7 +27,7 @@
     home: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', plus: 'M12 5v14M5 12h14',
     close: 'M6 6l12 12M18 6L6 18', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
     pin: 'M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
-    back: 'M15 5l-7 7 7 7'
+    back: 'M15 5l-7 7 7 7', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 8.5v.01', flag: 'M6 21V4h12l-3 4 3 4H6'
   };
   function icon(name) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -54,6 +54,7 @@
     'taken': () => 'มีบ้านชื่อนี้อยู่แล้ว ลองเติมคำต่อท้ายให้ต่างออกไป',
     'expired': () => 'ยืนยันตัวนานเกินไป กรุณาเข้าสู่ระบบด้วย Mate Code เดิมอีกครั้ง',
     'same-code': () => 'Mate Code กับรหัสหัวหน้าต้องไม่เหมือนกัน',
+    'pics-denied': () => 'ยังแนบรูปไม่ได้ เพราะ Just Studio ยังไม่ได้อัปเดต Security Rules เอารูปออกแล้วบันทึกงานได้ตามปกติ',
     'denied': () => 'คุณไม่มีสิทธิ์ทำรายการนี้',
     'import-count': () => 'ย้ายข้อมูลยังไม่ครบ กดลองใหม่ได้เลย ข้อมูลเดิมยังอยู่ครบ',
     'unknown': () => 'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง'
@@ -330,6 +331,7 @@
           t.due && !done && t.status !== 'cancelled' ? h('span', { class: 'due' + (isLate(t) ? ' late' : gap(t.due) <= 1 ? ' soon' : '') }, icon('clock'), dueText(t)) : null,
           done && h('span', {}, `เสร็จ ${stamp(t.doneAt)}`),
           t.priority === 'urgent' && !done && h('span', { class: 'urgent' }, 'ด่วน'), t.status === 'doing' && h('span', { class: 'doing' }, 'กำลังทำ'), t.status === 'cancelled' && h('span', {}, 'ยกเลิกแล้ว'),
+          t.pics > 0 && h('span', { 'aria-label': `มีไฟล์แนบ ${t.pics} ไฟล์` }, icon('photo'), t.pics),
           t.place && h('span', { class: 'place' }, icon('pin'), t.place))),
       showWhoFor && h('span', { class: 'faces', role: 'img', 'aria-label': 'ผู้รับผิดชอบ ' + (t.assignees.map(nameOf).join(', ') || 'ไม่มี') }, t.assignees.slice(0, 3).map(face), t.assignees.length > 3 && h('small', {}, '+' + (t.assignees.length - 3))));
   }
@@ -383,11 +385,16 @@
 
   // ---------- หน้าต่าง ----------
   const closeAll = () => document.querySelectorAll('dialog').forEach(d => d.close());
+  // มือถือไม่เด้งคีย์บอร์ดเอง และไม่มีกรอบสีวาบตอนเปิดหน้าต่าง
+  const mouse = matchMedia('(hover: hover) and (pointer: fine)');
+  const aim = el => { if (mouse.matches) el.focus(); };
   function sheet(title, ...kids) {
-    const d = h('dialog', { class: 'sheet', 'aria-label': title }, h('div', { class: 'sheet-top' }, h('h2', {}, title), h('button', { type: 'button', class: 'round', 'aria-label': 'ปิด', onclick: () => d.close() }, icon('close'))), ...kids);
+    const d = h('dialog', { class: 'sheet', 'aria-label': title, tabindex: '-1', autofocus: true }, h('div', { class: 'sheet-top' }, h('h2', {}, title), h('button', { type: 'button', class: 'round', 'aria-label': 'ปิด', onclick: () => d.close() }, icon('close'))), ...kids);
     d.addEventListener('close', () => d.remove());
+    // แตะนอกกล่องเพื่อปิดได้ ยกเว้นกรอกข้อมูลไปแล้ว จะได้ไม่หายโดยไม่ตั้งใจ
+    let dirty = false; d.addEventListener('input', () => { dirty = true; });
     let down = null; d.addEventListener('pointerdown', e => { down = e.target; });
-    d.addEventListener('click', e => { if (e.target === d && down === d && !d.querySelector('form')) d.close(); });
+    d.addEventListener('click', e => { if (e.target === d && down === d && !dirty) d.close(); });
     document.body.append(d); d.showModal(); return d;
   }
   function ask(title, text, yes) {
@@ -397,15 +404,54 @@
     });
   }
 
+  // ---------- รูปของงาน ----------
+  const media = (p, big) => p.fileType === 'video' ? h('video', { src: p.fileData, controls: big, playsinline: true, preload: 'metadata' }) : h('img', { src: p.fileData, alt: 'รูปของงาน', decoding: 'async' });
+  const viewPic = p => sheet(p.fileType === 'video' ? 'วิดีโอ' : 'รูป', h('div', { class: 'big' }, media(p, true)));
+  function picsInput(t, PICS = 4, max = 450000) {
+    let keep = [], add = [], drop = [], waiting = t && t.pics > 0, working = 0;
+    const list = h('div', { class: 'thumbs' }), err = h('p', { class: 'err', role: 'alert' });
+    const input = h('input', { type: 'file', accept: 'image/*,video/*', multiple: true, 'aria-label': 'เพิ่มรูปหรือวิดีโอ' });
+    const btn = h('label', { class: 'tool' }, input, icon('photo'), 'เพิ่มรูป');
+    const thumb = (p, off) => h('div', { class: 'thumb' }, media(p), h('button', { type: 'button', 'aria-label': 'เอารูปนี้ออก', onclick: () => { off(); err.textContent = ''; draw(); } }, icon('close')));
+    function draw() {
+      const n = keep.length + add.length;
+      btn.classList.toggle('off', waiting || n + working >= PICS); input.disabled = waiting || n + working >= PICS;
+      list.replaceChildren(...keep.map(p => thumb(p, () => { keep = keep.filter(x => x !== p); drop.push(p.id); })), ...add.map(p => thumb(p, () => { add = add.filter(x => x !== p); })),
+        ...Array.from({ length: working + (waiting ? t.pics : 0) }, () => h('div', { class: 'thumb wait', 'aria-label': 'กำลังเตรียมรูป' })));
+      list.hidden = !list.children.length;
+    }
+    input.addEventListener('change', async () => {
+      const files = [...input.files], room = PICS - keep.length - add.length; input.value = '';
+      err.textContent = files.length > room ? `แนบได้สูงสุด ${PICS} ไฟล์` : '';
+      const take = files.slice(0, room); working = take.length; draw();
+      for (const f of take) { try { add.push(await attach(f, max)); } catch (m) { err.textContent = typeof m === 'string' ? m : 'เปิดไฟล์นี้ไม่ได้'; } working--; draw(); }
+    });
+    if (waiting) S.taskPics(t.id).then(l => { keep = l.filter(safeData); }, e => { err.textContent = why(e); }).then(() => { waiting = false; draw(); });
+    draw();
+    return {
+      btn, el: h('div', { class: 'pics' }, list, err),
+      fail: m => { err.textContent = m; err.scrollIntoView({ block: 'center' }); },
+      busy: () => working > 0 || waiting,
+      get: () => add.length || drop.length ? { add, drop, n: keep.length + add.length } : null
+    };
+  }
+
   function openEditor(t) {
+    const pics = picsInput(t);
     const text = field('ต้องทำอะไร', h('input', { type: 'text', maxlength: 200, placeholder: 'เช่น ซื้อของเข้าบ้าน', value: t ? t.text : '' }));
-    const due = field('วันที่', h('input', { type: 'date', value: t ? t.due : '' })), time = field('เวลา (ไม่บังคับ)', h('input', { type: 'time', value: t ? t.time : '' }));
-    const place = field('สถานที่ (ไม่บังคับ)', h('input', { type: 'text', maxlength: 200, value: t ? t.place : '' }));
-    const note = field('รายละเอียด (ไม่บังคับ)', h('textarea', { rows: 3, maxlength: 4000, value: t ? t.note : '' }));
+    const due = field('วันที่', h('input', { type: 'date', value: t ? t.due : '' })), time = field('เวลา', h('input', { type: 'time', value: t ? t.time : '' }));
+    const place = field('สถานที่', h('input', { type: 'text', maxlength: 200, value: t ? t.place : '' }));
+    const note = field('รายละเอียด', h('textarea', { rows: 3, maxlength: 4000, value: t ? t.note : '' }));
     const ids = active().map(([id]) => id).concat(t ? t.assignees.filter(id => !st.people[id] || st.people[id].off) : []);
     const picks = h('div', { class: 'picks' }, ids.map(id => h('label', {}, h('input', { type: 'checkbox', value: id, checked: t ? t.assignees.includes(id) : false }), face(id), nameOf(id))));
     const perr = h('p', { class: 'err' }); picks.addEventListener('change', () => { perr.textContent = ''; });
-    const urgent = h('input', { type: 'checkbox', role: 'switch', checked: t && t.priority === 'urgent' });
+    const urgent = h('input', { type: 'checkbox', checked: t && t.priority === 'urgent' });
+    // ช่องที่ไม่บังคับซ่อนไว้หลังปุ่ม กล่องจึงสั้นพอดีกับงานทั่วไป
+    const extra = (f, ic, label) => {
+      f.hidden = !f.input.value;
+      const b = h('button', { type: 'button', class: 'tool', hidden: !f.hidden, onclick: () => { f.hidden = false; b.hidden = true; f.input.focus(); } }, icon(ic), label); return b;
+    };
+    const tools = h('div', { class: 'tools' }, pics.btn, extra(place, 'pin', 'สถานที่'), extra(note, 'deal', 'รายละเอียด'), h('label', { class: 'tool urgent-tool' }, urgent, icon('flag'), 'งานด่วน'));
     const save = h('button', { class: 'primary', type: 'submit' }, t ? 'บันทึก' : 'เพิ่มงาน');
     const d = sheet(t ? 'แก้ไขงาน' : 'งานใหม่', h('form', {
       novalidate: true, onsubmit: e => {
@@ -414,20 +460,25 @@
         if (!f.text) return text.fail('บอกสั้น ๆ ว่าต้องทำอะไร');
         if (!f.assignees.length) { perr.textContent = 'เลือกอย่างน้อย 1 คน'; picks.querySelector('input').focus(); return; }
         if (f.time && !f.due) return due.fail('เลือกวันที่ก่อนตั้งเวลา');
-        if (t && Object.keys(f).every(k => JSON.stringify(f[k]) === JSON.stringify(t[k]))) return d.close();
-        busy(save, async () => { try { if (t) await S.editTask(t.id, f); else await S.addTask(f, nameOf(me())); d.close(); toast(t ? 'บันทึกแล้ว' : 'เพิ่มงานแล้ว'); } catch (x) { toast(why(x), null, true); } });
+        if (pics.busy()) return pics.fail('กำลังเตรียมรูป รอสักครู่แล้วกดอีกครั้ง');
+        const p = pics.get();
+        if (t && !p && Object.keys(f).every(k => JSON.stringify(f[k]) === JSON.stringify(t[k]))) return d.close();
+        if (p) f.pics = p.n;
+        busy(save, async () => { try { if (t) await S.editTask(t.id, f, p); else await S.addTask(f, nameOf(me()), p); d.close(); toast(t ? 'บันทึกแล้ว' : 'เพิ่มงานแล้ว'); } catch (x) { if (x.code === 'pics-denied') pics.fail(why(x)); else toast(why(x), null, true); } });
       }
-    }, text, h('fieldset', {}, h('legend', {}, 'ใครทำ'), picks, perr), h('div', { class: 'two' }, due, time), place, note, h('label', { class: 'switch' }, urgent, h('span', {}, 'งานด่วน')), save));
-    if (!t) text.input.focus();
+    }, text, h('fieldset', {}, h('legend', {}, 'ใครทำ'), picks, perr), h('div', { class: 'two' }, due, time), place, note, pics.el, tools, save));
+    if (!t) aim(text.input);
   }
 
   function openTask(id) {
     const t = st.tasks.find(x => x.id === id); if (!t) return;
     const log = h('ol', { class: 'log' }, h('li', {}, 'กำลังโหลดประวัติ'));
+    const shots = t.pics > 0 && h('div', { class: 'thumbs' }, Array.from({ length: t.pics }, () => h('div', { class: 'thumb wait' })));
+    if (shots) S.taskPics(id).then(l => shots.replaceChildren(...l.filter(safeData).map(p => h('button', { type: 'button', class: 'thumb', 'aria-label': 'ดูขนาดใหญ่', onclick: () => viewPic(p) }, media(p)))), e => shots.replaceChildren(h('p', { class: 'err' }, why(e))));
     const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'สถานะงาน' }, ['todo', 'doing', 'done'].map(k => h('button', { type: 'button', disabled: !canMove(t), 'aria-pressed': String(t.status === k), onclick: () => { d.close(); if (t.status !== k) move(t, k); } }, STATUS[k])));
     const d = sheet(t.text, t.status !== 'cancelled' ? seg : h('p', { class: 'notice show' }, 'งานนี้ถูกยกเลิกแล้ว'),
       h('dl', {}, t.due && [h('dt', {}, 'กำหนด'), h('dd', {}, dueText(t))], h('dt', {}, 'ใครทำ'), h('dd', {}, t.assignees.map(nameOf).join(', ') || 'ยังไม่มีคนรับ'), h('dt', {}, 'มอบหมายโดย'), h('dd', {}, t.byId ? nameOf(t.byId) : t.by),
-        t.place && [h('dt', {}, 'สถานที่'), h('dd', {}, t.place)], t.note && [h('dt', {}, 'รายละเอียด'), h('dd', { class: 'pre' }, t.note)]),
+        t.place && [h('dt', {}, 'สถานที่'), h('dd', {}, t.place)], t.note && [h('dt', {}, 'รายละเอียด'), h('dd', { class: 'pre' }, t.note)]), shots,
       h('div', { class: 'acts' }, t.due && t.status !== 'cancelled' && h('button', { type: 'button', class: 'ghost', onclick: () => ics(t) }, 'ใส่ปฏิทิน'),
         canEdit(t) && t.status !== 'cancelled' && h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); openEditor(t); } }, 'แก้ไข'),
         canEdit(t) && (t.status === 'cancelled' ? h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); move(t, 'todo', true); } }, 'นำกลับมา')
@@ -498,7 +549,7 @@
   }
   const readUrl = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
   const MAX = 900000;
-  async function attach(f) {
+  async function attach(f, max = MAX) {
     if (f.type.startsWith('video/')) { const u = await readUrl(f); if (u.length > MAX) throw 'วิดีโอใหญ่เกินไป แนบได้ไม่เกินราว 650 KB'; return { fileData: u, fileType: 'video' }; }
     if (!f.type.startsWith('image/')) throw 'แนบได้เฉพาะรูปหรือวิดีโอ';
     const img = new Image(); img.src = await readUrl(f);
@@ -506,25 +557,27 @@
     for (const [side, q] of [[1800, .85], [1400, .8], [1100, .72], [800, .65]]) {
       const k = Math.min(1, side / Math.max(img.width, img.height)), c = h('canvas', { width: Math.round(img.width * k), height: Math.round(img.height * k) }), x = c.getContext('2d');
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
-      const u = c.toDataURL('image/jpeg', q); if (u.length <= MAX) return { fileData: u, fileType: 'image' };
+      const u = c.toDataURL('image/jpeg', q); if (u.length <= max) return { fileData: u, fileType: 'image' };
     }
     throw 'รูปใหญ่เกินไป';
   }
   function openDeal() {
     const title = field('หัวข้อ', h('input', { type: 'text', maxlength: 200, placeholder: 'เช่น เวรล้างจาน' })), desc = field('รายละเอียด', h('textarea', { rows: 5, maxlength: 10000 }));
-    const file = field('รูปหรือวิดีโอ (ไม่บังคับ)', h('input', { type: 'file', accept: 'image/*,video/*' }), 'รูปจะถูกย่อให้อัตโนมัติ วิดีโอไม่เกินราว 650 KB');
+    const file = picsInput(null, 1, MAX);
     const save = h('button', { class: 'primary', type: 'submit' }, 'บันทึกข้อตกลง');
     const d = sheet('ข้อตกลงใหม่', h('p', { class: 'sub' }, 'บันทึกแล้วแก้เนื้อหาไม่ได้ เพื่อให้ทุกคนอ้างอิงข้อความเดียวกัน'), h('form', {
       novalidate: true, onsubmit: e => {
         e.preventDefault(); if (!title.input.value.trim()) return title.fail('ใส่หัวข้อก่อน'); if (!desc.input.value.trim()) return desc.fail('ใส่รายละเอียดก่อน');
+        if (file.busy()) return file.fail('กำลังเตรียมรูป รอสักครู่แล้วกดอีกครั้ง');
+        const p = file.get();
         busy(save, async () => {
-          try { let a = {}; if (file.input.files[0]) { try { a = await attach(file.input.files[0]); } catch (m) { return file.fail(String(m)); } }
-            await S.addContract({ title: title.input.value.trim(), desc: desc.input.value.trim(), ...a }, nameOf(me())); d.close(); toast('บันทึกข้อตกลงแล้ว');
+          try {
+            await S.addContract({ title: title.input.value.trim(), desc: desc.input.value.trim(), ...(p && p.add[0]) }, nameOf(me())); d.close(); toast('บันทึกข้อตกลงแล้ว');
           } catch (x) { toast(why(x), null, true); }
         });
       }
-    }, title, desc, file, save));
-    title.input.focus();
+    }, title, desc, file.el, h('div', { class: 'tools' }, file.btn), save));
+    aim(title.input);
   }
 
   // ---------- บ้านนี้ ----------
@@ -538,7 +591,7 @@
         if (Object.entries(st.people).some(([k, p]) => k !== id && !p.off && p.n === n)) return f.fail('มีชื่อนี้แล้ว');
         busy(save, async () => { if (await savePeople({ ...st.people, [id || S.newId()]: { n, off: false } }, id ? 'แก้ชื่อแล้ว' : 'เพิ่มสมาชิกแล้ว')) d.close(); });
       }
-    }, f, save)); f.input.focus();
+    }, f, save)); aim(f.input);
   }
   function openCodes() {
     const a = field('Mate Code ใหม่', secret({}), 'เว้นว่างไว้ถ้าไม่เปลี่ยน'), b = field('รหัสหัวหน้าใหม่', secret({}), 'เว้นว่างไว้ถ้าไม่เปลี่ยน'), save = h('button', { class: 'primary', type: 'submit' }, 'เปลี่ยนรหัส');
@@ -548,7 +601,7 @@
         let m = x && badCode(x, S.house); if (m) return a.fail(m); m = y && (badCode(y, S.house) || (x === y && ERR['same-code']())); if (m) return b.fail(m);
         busy(save, async () => { try { await S.changeCodes(x, y); d.close(); toast('เปลี่ยนรหัสแล้ว'); loadDevices(); } catch (z) { z.code === 'same-code' ? b.fail(why(z)) : toast(why(z), null, true); } });
       }
-    }, a, b, save)); a.input.focus();
+    }, a, b, save)); aim(a.input);
   }
   function viewHome() {
     const off = Object.entries(st.people).filter(([, p]) => p.off), H = isHead();

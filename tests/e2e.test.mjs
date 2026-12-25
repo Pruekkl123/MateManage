@@ -64,6 +64,22 @@ test('สมัคร เข้าระบบ มอบหมายงาน �
   await sheet(a, '.primary').click(); await a.locator('.deal', { hasText: 'กติกาห้องครัว' }).locator('img').waitFor(); await a.locator('dialog').waitFor({ state: 'detached' });
   // ทุกเมนูต้องเปลี่ยนหน้าจริง และข้อความบนปุ่มเลือกไม่ได้
   for (const [n, t] of [[4, 'บ้านใหม่'], [2, 'งานทั้งหมด'], [3, 'ข้อตกลง'], [1, '']]) { await a.dblclick(`.nav button:nth-child(${n})`); await a.locator('.main h1', { hasText: t }).waitFor(); assert.equal(await a.evaluate(() => String(getSelection())), ''); }
+  // แก้ไขงานจากปุ่มดินสอ
+  await a.locator('.nav button:nth-child(2)').click(); await a.click('.task .pen');
+  assert.equal(await sheet(a, '.primary').isVisible(), false);
+  await sheet(a, 'input[type=text] >> nth=0').fill('ล้างรถและดูดฝุ่น'); await sheet(a, '.primary').waitFor();
+  await sheet(a, 'input[type=text] >> nth=0').fill('ล้างรถ'); await sheet(a, '.primary').waitFor({ state: 'hidden' });
+  await sheet(a, 'input[type=date]').fill('2030-01-05'); await sheet(a, '.primary').click(); await a.locator('dialog').waitFor({ state: 'detached' });
+  await a.locator('.task', { hasText: '5 ม.ค.' }).waitFor();
+  // กดปุ่มขณะข้อมูลอัปเดตเข้ามาถี่ ๆ ต้องติดทุกครั้ง
+  let storm = true;
+  const rain = (async () => { while (storm) await root(async d => { for (const x of (await getDocs(collection(d, 'houses', 'บ้านใหม่', 'tasks'))).docs) await setDoc(x.ref, { updatedAt: new Date() }, { merge: true }); }); })();
+  for (let i = 0; i < 12; i++) {
+    const r = await a.evaluate(() => { const b = document.querySelector('.task .body').getBoundingClientRect(); return { x: b.x, y: b.y }; });
+    await a.mouse.move(r.x + 30, r.y + 12); await a.mouse.down(); await a.waitForTimeout(110); await a.mouse.up();
+    await a.waitForTimeout(80); assert.equal(await a.locator('dialog[open]').count(), 1, 'กดครั้งที่ ' + (i + 1)); await a.keyboard.press('Escape'); await a.locator('dialog').waitFor({ state: 'detached' });
+  }
+  storm = false; await rain; await a.click('.nav button:nth-child(1)');
   // แนบรูปกับงาน
   const png = { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PIC.split(',')[1], 'base64') };
   await a.click('.fab'); await sheet(a, 'input[type=text] >> nth=0').fill('ซ่อมประตู');

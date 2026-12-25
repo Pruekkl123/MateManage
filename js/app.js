@@ -1,7 +1,7 @@
 /* MateManage — หน้าจอทั้งหมด (สร้างด้วย DOM ล้วน ไม่ใช้ innerHTML กับข้อมูลผู้ใช้) */
 (function () {
   'use strict';
-  const VERSION = '2.0.2';
+  const VERSION = '2.0.2', BUILD = '1225.3'; // เปลี่ยน BUILD ทุกครั้งที่ส่งขึ้น จะได้รู้ว่าเว็บจริงเป็นตัวไหน
   if (window.top !== window.self) { document.body.textContent = 'เปิด MateManage ในหน้าต่างของตัวเองเท่านั้น'; return; }
   const S = window.Store;
   const root = document.getElementById('app');
@@ -27,7 +27,7 @@
     home: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', plus: 'M12 5v14M5 12h14',
     close: 'M6 6l12 12M18 6L6 18', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
     pin: 'M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
-    back: 'M15 5l-7 7 7 7', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 8.5v.01', flag: 'M6 21V4h12l-3 4 3 4H6'
+    back: 'M15 5l-7 7 7 7', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 8.5v.01', flag: 'M6 21V4h12l-3 4 3 4H6', pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'
   };
   function icon(name) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -196,7 +196,7 @@
   }
   const brand = () => h('div', { class: 'brand' }, h('img', { src: 'images/icon.svg', alt: '', width: 32, height: 32 }), 'MateManage');
   const foot = () => h('footer', {}, h('a', { href: 'https://kinastudio.dpdns.org/', target: '_blank', rel: 'noopener' }, h('img', { src: 'images/partner-kina-studio.svg', alt: 'Partner with Kina Studio', width: 162, height: 24 })),
-    h('span', {}, `© ${new Date().getFullYear()} Just Studio  v${VERSION}`));
+    h('span', {}, `© ${new Date().getFullYear()} Just Studio  v${VERSION} build ${BUILD}`));
 
   function showUpgrade(name, old) {
     const nt = (old.tasks || []).length, nc = (old.contracts || []).length;
@@ -241,8 +241,8 @@
     }
     Object.assign(st, { people: {}, tasks: null, view: 'mine', day: '', who: '', contracts: null, devices: null, watching: false, open: {}, more: {} }); rows.clear(); ver++;
     S.listen({
-      people: p => { st.people = p; ver++; S.person ? render() : showWho(); },
-      tasks: t => { st.tasks = t; if (S.person) { render(); remind(); } },
+      people: p => { st.people = p; ver++; S.person ? arrive() : showWho(); },
+      tasks: t => { st.tasks = t; if (S.person) { arrive(); remind(); } },
       kicked: () => { closeAll(); showAuth({ name: '', msg: 'เครื่องนี้ถูกนำออกหรือมีการเปลี่ยนรหัส กรุณาเข้าสู่ระบบใหม่' }); },
       error: e => toast(why(e), null, true)
     });
@@ -267,7 +267,7 @@
       h('header', { class: 'top' }, h('div', { class: 'house' }, h('img', { src: 'images/icon.svg', alt: '', width: 36, height: 36 }), h('strong', {}, S.house)),
         h('button', { type: 'button', class: 'round bell', onclick: openBell }, icon('bell'), h('b', {})),
         h('span', { class: 'meface' })),
-      nav, h('main', { class: 'main' }), h('button', { type: 'button', class: 'fab', onclick: () => openEditor() }, icon('plus'), 'เพิ่มงาน'));
+      nav, h('main', { class: 'main' }), h('button', { type: 'button', class: 'fab', 'aria-label': 'เพิ่มงาน', onclick: () => openEditor() }, icon('plus'), h('span', {}, 'เพิ่มงาน')));
     root.replaceChildren(shell);
   }
   function go(v) {
@@ -278,8 +278,53 @@
     render(true); scrollTo(0, 0);
   }
   // จำตำแหน่งการ์ดก่อนวาดใหม่ แล้วให้เลื่อนไปที่ใหม่ (FLIP) จึงเห็นว่างานย้ายไปไหน
+  // ข้อมูลที่เข้ามาระหว่างนิ้วกดค้างอยู่ ต้องรอให้กดเสร็จก่อนค่อยวาดใหม่ ไม่งั้นปุ่มถูกเปลี่ยนตัวและการกดหายไป
+  let held = false, waiting = false, holdTimer;
+  // วาดทับตอนแอนิเมชันกำลังเล่น Chrome จะหาปุ่มไม่เจอชั่วขณะ จึงต้องรอให้จบก่อนเช่นกัน
+  let calmAt = 0, calmTimer;
+  const settle = ms => { calmAt = performance.now() + ms; };
+  let frozen = [];
+  const thaw = () => { frozen.forEach(a => { if (a.playState === 'paused') a.play(); }); frozen = []; };
+  function release() { thaw(); held = false; clearTimeout(holdTimer); if (waiting) arrive(); }
+  // ข้อมูลใหม่จากระบบ: วาดเมื่อไม่มีการกดและไม่มีแอนิเมชันค้างอยู่
+  function arrive() {
+    const left = calmAt - performance.now(), up = shell && shell.isConnected;
+    if (up && (held || left > 0)) { waiting = true; clearTimeout(calmTimer); if (left > 0) calmTimer = setTimeout(() => { if (waiting && !held) arrive(); }, left + 20); return; }
+    render();
+  }
+  let press = null, rescued = null; // จำแยกทีละการกด กดเร็วติดกันจะได้ไม่ปนกัน
+  addEventListener('pointerdown', e => {
+    clearTimeout(holdTimer); held = true; holdTimer = setTimeout(release, 3000);
+    const on = t => t && t.closest ? t.closest('button, summary') : null;
+    let b = on(e.target), moved = false;
+    // แตะตอนการ์ดกำลังเลื่อน: หยุดการ์ดไว้ใต้นิ้วจนกว่าจะปล่อย (ถ้าหาปุ่มไม่เจอ ให้เข้าที่ก่อนแล้วดูใหม่)
+    const running = shell && shell.isConnected ? shell.querySelector('.main').getAnimations({ subtree: true }).filter(a => a.effect.getComputedTiming().endTime !== Infinity) : [];
+    if (running.length && b) { frozen = running; frozen.forEach(a => a.pause()); }
+    else if (running.length) { running.forEach(a => a.cancel()); calmAt = 0; b = on(document.elementFromPoint(e.clientX, e.clientY)); moved = !!b; }
+    press = { x: e.clientX, y: e.clientY, done: false, on: (e.pointerType === 'mouse' ? e.button === 0 : moved) ? b : null };
+  }, true);
+  addEventListener('pointercancel', release, true);
+  addEventListener('pointerup', e => {
+    clearTimeout(holdTimer); holdTimer = setTimeout(release, 350); // จอสัมผัสส่ง click ตามมาทีหลังเล็กน้อย
+    const p = press, b = p && p.on;
+    if (!b || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) return;
+    // เมาส์/แทร็กแพดกดและปล่อยบนปุ่มเดียวกัน แต่เบราว์เซอร์ไม่ส่ง click (เช่นกดแรงบน Mac) ให้ถือว่ากด
+    setTimeout(() => {
+      const at = document.elementFromPoint(e.clientX, e.clientY);
+      if (p.done || p !== press || !b.isConnected || b.disabled || !at || at.closest('button, summary') !== b) return;
+      rescued = { b, t: Date.now() }; b.click();
+    }, 60);
+  }, true);
+  addEventListener('click', e => {
+    if (press && (!press.on || press.on.contains(e.target))) press.done = true;
+    if (e.isTrusted && rescued && Date.now() - rescued.t < 400 && rescued.b.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); rescued = null; return; }
+    held = false; clearTimeout(holdTimer); setTimeout(release, 0);
+  }, true);
+
   function render(pageChange) {
+    waiting = false; calmAt = 0;
     ensureShell();
+    shell.querySelector('.main').getAnimations({ subtree: true }).forEach(a => a.cancel());
     const main = shell.querySelector('.main'), before = new Map();
     const typing = document.activeElement && main.contains(document.activeElement) && document.activeElement.id;
     if (!pageChange) main.querySelectorAll('[data-id]').forEach(e => before.set(e.dataset.id, e.getBoundingClientRect()));
@@ -291,16 +336,18 @@
     main.replaceChildren(...[{ mine: viewMine, all: viewAll, deal: viewDeal, home: viewHome }[st.view]()].flat());
     if (typing) { const f = document.getElementById(typing); if (f) f.focus(); }
     if (calm.matches) return;
-    if (pageChange) { main.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' }); return; }
+    // ขยับเฉพาะหัวข้อ: ถ้าขยับทั้งหน้า Chrome จะหาปุ่มข้างในไม่เจอช่วงแรก กดแล้วไม่ติด
+    if (pageChange) { const t = main.querySelector('h1'); if (t) t.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' }); return; }
     if (!before.size) return;
     // อ่านตำแหน่งให้ครบก่อนแล้วค่อยเริ่มขยับ และขยับเฉพาะที่มองเห็น
     const seen = r => r && r.bottom > -80 && r.top < innerHeight + 80;
     const after = [...main.querySelectorAll('[data-id]')].map(e => [e, before.get(e.dataset.id), e.getBoundingClientRect()]);
     after.forEach(([e, a, b]) => {
       if (!seen(a) && !seen(b)) return;
-      if (!a) e.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+      if (!a || Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 2) settle(a ? 220 : 160);
+      if (!a) e.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'ease-out' });
       else if (Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 2)
-        e.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1)' });
+        e.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.9,.25,1)' });
     });
   }
 
@@ -323,7 +370,8 @@
   }
   function drawRow(t, showWhoFor) {
     const done = t.status === 'done';
-    return h('article', { class: `task s-${t.status}` + (st.just === t.id && done ? ' just' : ''), 'data-id': t.id },
+    const edit = canEdit(t) && t.status !== 'cancelled';
+    return h('article', { class: `task s-${t.status}` + (edit ? ' can-edit' : '') + (st.just === t.id && done ? ' just' : ''), 'data-id': t.id },
       h('button', { type: 'button', class: 'tick', disabled: !canMove(t), 'aria-pressed': String(done), 'aria-label': done ? `เปิดงาน ${t.text} อีกครั้ง` : `ทำเครื่องหมายว่า ${t.text} เสร็จแล้ว`, onclick: () => move(t, done ? 'todo' : 'done') }, icon('mine')),
       h('button', { type: 'button', class: 'body', onclick: () => openTask(t.id) },
         h('span', { class: 'name' }, t.text),
@@ -333,6 +381,7 @@
           t.priority === 'urgent' && !done && h('span', { class: 'urgent' }, 'ด่วน'), t.status === 'doing' && h('span', { class: 'doing' }, 'กำลังทำ'), t.status === 'cancelled' && h('span', {}, 'ยกเลิกแล้ว'),
           t.pics > 0 && h('span', { 'aria-label': `มีไฟล์แนบ ${t.pics} ไฟล์` }, icon('photo'), t.pics),
           t.place && h('span', { class: 'place' }, icon('pin'), t.place))),
+      edit && h('button', { type: 'button', class: 'pen', 'aria-label': 'แก้ไข ' + t.text, onclick: () => openEditor(st.tasks.find(x => x.id === t.id) || t) }, icon('pen')),
       showWhoFor && h('span', { class: 'faces', role: 'img', 'aria-label': 'ผู้รับผิดชอบ ' + (t.assignees.map(nameOf).join(', ') || 'ไม่มี') }, t.assignees.slice(0, 3).map(face), t.assignees.length > 3 && h('small', {}, '+' + (t.assignees.length - 3))));
   }
   async function move(t, to, quiet) {
@@ -407,7 +456,7 @@
   // ---------- รูปของงาน ----------
   const media = (p, big) => p.fileType === 'video' ? h('video', { src: p.fileData, controls: big, playsinline: true, preload: 'metadata' }) : h('img', { src: p.fileData, alt: 'รูปของงาน', decoding: 'async' });
   const viewPic = p => sheet(p.fileType === 'video' ? 'วิดีโอ' : 'รูป', h('div', { class: 'big' }, media(p, true)));
-  function picsInput(t, PICS = 4, max = 450000) {
+  function picsInput(t, PICS = 4, max = 450000, changed = () => {}) {
     let keep = [], add = [], drop = [], waiting = t && t.pics > 0, working = 0;
     const list = h('div', { class: 'thumbs' }), err = h('p', { class: 'err', role: 'alert' });
     const input = h('input', { type: 'file', accept: 'image/*,video/*', multiple: true, 'aria-label': 'เพิ่มรูปหรือวิดีโอ' });
@@ -419,6 +468,7 @@
       list.replaceChildren(...keep.map(p => thumb(p, () => { keep = keep.filter(x => x !== p); drop.push(p.id); })), ...add.map(p => thumb(p, () => { add = add.filter(x => x !== p); })),
         ...Array.from({ length: working + (waiting ? t.pics : 0) }, () => h('div', { class: 'thumb wait', 'aria-label': 'กำลังเตรียมรูป' })));
       list.hidden = !list.children.length;
+      changed();
     }
     input.addEventListener('change', async () => {
       const files = [...input.files], room = PICS - keep.length - add.length; input.value = '';
@@ -437,7 +487,8 @@
   }
 
   function openEditor(t) {
-    const pics = picsInput(t);
+    let shown = false;
+    const pics = picsInput(t, 4, 450000, () => refresh());
     const text = field('ต้องทำอะไร', h('input', { type: 'text', maxlength: 200, placeholder: 'เช่น ซื้อของเข้าบ้าน', value: t ? t.text : '' }));
     const due = field('วันที่', h('input', { type: 'date', value: t ? t.due : '' })), time = field('เวลา', h('input', { type: 'time', value: t ? t.time : '' }));
     const place = field('สถานที่', h('input', { type: 'text', maxlength: 200, value: t ? t.place : '' }));
@@ -452,21 +503,29 @@
       const b = h('button', { type: 'button', class: 'tool', hidden: !f.hidden, onclick: () => { f.hidden = false; b.hidden = true; f.input.focus(); } }, icon(ic), label); return b;
     };
     const tools = h('div', { class: 'tools' }, pics.btn, extra(place, 'pin', 'สถานที่'), extra(note, 'deal', 'รายละเอียด'), h('label', { class: 'tool urgent-tool' }, urgent, icon('flag'), 'งานด่วน'));
-    const save = h('button', { class: 'primary', type: 'submit' }, t ? 'บันทึก' : 'เพิ่มงาน');
+    const save = h('button', { class: 'primary', type: 'submit', hidden: !!t }, t ? 'บันทึก' : 'เพิ่มงาน');
+    const read = () => ({ text: text.input.value.trim(), due: due.input.value, time: time.input.value, place: place.input.value.trim(), note: note.input.value.trim(), priority: urgent.checked ? 'urgent' : 'normal', assignees: [...picks.querySelectorAll('input:checked')].map(i => i.value) });
+    const same = (k, a, b) => k === 'assignees' ? [...a].sort().join() === [...b].sort().join() : a === b;
+    // ส่งเฉพาะช่องที่แก้ จะได้ไม่ทับสิ่งที่คนอื่นเพิ่งแก้ในช่องอื่น
+    const diff = () => { const f = read(); if (t) for (const k of Object.keys(f)) if (same(k, f[k], t[k])) delete f[k]; return f; };
+    // แก้แล้วเปลี่ยนกลับเหมือนเดิม = ไม่มีอะไรต้องบันทึก
+    function refresh() { if (t && shown) save.hidden = !(Object.keys(diff()).length || pics.get()); }
     const d = sheet(t ? 'แก้ไขงาน' : 'งานใหม่', h('form', {
       novalidate: true, onsubmit: e => {
         e.preventDefault();
-        const f = { text: text.input.value.trim(), due: due.input.value, time: time.input.value, place: place.input.value.trim(), note: note.input.value.trim(), priority: urgent.checked ? 'urgent' : 'normal', assignees: [...picks.querySelectorAll('input:checked')].map(i => i.value) };
+        let f = read();
         if (!f.text) return text.fail('บอกสั้น ๆ ว่าต้องทำอะไร');
         if (!f.assignees.length) { perr.textContent = 'เลือกอย่างน้อย 1 คน'; picks.querySelector('input').focus(); return; }
         if (f.time && !f.due) return due.fail('เลือกวันที่ก่อนตั้งเวลา');
         if (pics.busy()) return pics.fail('กำลังเตรียมรูป รอสักครู่แล้วกดอีกครั้ง');
         const p = pics.get();
-        if (t && !p && Object.keys(f).every(k => JSON.stringify(f[k]) === JSON.stringify(t[k]))) return d.close();
+        f = diff();
+        if (t && !p && !Object.keys(f).length) return d.close();
         if (p) f.pics = p.n;
         busy(save, async () => { try { if (t) await S.editTask(t.id, f, p); else await S.addTask(f, nameOf(me()), p); d.close(); toast(t ? 'บันทึกแล้ว' : 'เพิ่มงานแล้ว'); } catch (x) { if (x.code === 'pics-denied') pics.fail(why(x)); else toast(why(x), null, true); } });
       }
-    }, text, h('fieldset', {}, h('legend', {}, 'ใครทำ'), picks, perr), h('div', { class: 'two' }, due, time), place, note, pics.el, tools, save));
+    }, text, h('fieldset', {}, h('legend', {}, 'ใครทำ'), picks, perr), h('div', { class: 'two' }, due, time), place, note, pics.el, tools, h('div', { class: 'end' }, t && h('button', { type: 'button', class: 'ghost', onclick: () => d.close() }, 'ยกเลิก'), save)));
+    shown = true; d.addEventListener('input', refresh);
     if (!t) aim(text.input);
   }
 
@@ -480,7 +539,7 @@
       h('dl', {}, t.due && [h('dt', {}, 'กำหนด'), h('dd', {}, dueText(t))], h('dt', {}, 'ใครทำ'), h('dd', {}, t.assignees.map(nameOf).join(', ') || 'ยังไม่มีคนรับ'), h('dt', {}, 'มอบหมายโดย'), h('dd', {}, t.byId ? nameOf(t.byId) : t.by),
         t.place && [h('dt', {}, 'สถานที่'), h('dd', {}, t.place)], t.note && [h('dt', {}, 'รายละเอียด'), h('dd', { class: 'pre' }, t.note)]), shots,
       h('div', { class: 'acts' }, t.due && t.status !== 'cancelled' && h('button', { type: 'button', class: 'ghost', onclick: () => ics(t) }, 'ใส่ปฏิทิน'),
-        canEdit(t) && t.status !== 'cancelled' && h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); openEditor(t); } }, 'แก้ไข'),
+        canEdit(t) && t.status !== 'cancelled' && h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); openEditor(st.tasks.find(x => x.id === id) || t); } }, 'แก้ไขงาน'),
         canEdit(t) && (t.status === 'cancelled' ? h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); move(t, 'todo', true); } }, 'นำกลับมา')
           : h('button', { type: 'button', class: 'ghost red', onclick: () => { d.close(); move(t, 'cancelled'); } }, 'ยกเลิกงาน'))),
       h('h3', {}, 'ประวัติ'), log);
@@ -528,12 +587,12 @@
     try { localStorage.setItem('mm.seen', JSON.stringify(keep)); } catch (e) {}
   }
   if ('serviceWorker' in navigator) addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 1500));
-  setInterval(() => { if (shell && shell.isConnected && S.person && st.tasks) { remind(); if (!document.querySelector('dialog') && (st.view === 'mine' || st.view === 'all') && !document.hidden && document.activeElement.tagName !== 'SELECT') render(); } }, 60000);
+  setInterval(() => { if (shell && shell.isConnected && S.person && st.tasks) { remind(); if (!document.querySelector('dialog') && (st.view === 'mine' || st.view === 'all') && !document.hidden && document.activeElement.tagName !== 'SELECT') arrive(); } }, 60000);
 
   // ---------- ข้อตกลง ----------
   function loadContracts() {
     if (st.watching) return; st.watching = true;
-    S.watchContracts(c => { st.contracts = c; if (st.view === 'deal') render(); }, e => { st.watching = false; st.contracts = st.contracts || []; toast(why(e), null, true); if (st.view === 'deal') render(); });
+    S.watchContracts(c => { st.contracts = c; if (st.view === 'deal') arrive(); }, e => { st.watching = false; st.contracts = st.contracts || []; toast(why(e), null, true); if (st.view === 'deal') render(); });
   }
   const safeData = c => typeof c.fileData === 'string' && /^data:(image\/(png|jpe?g|webp|gif|heic|heif|avif|bmp)|video\/[\w.+-]+);base64,/i.test(c.fileData);
   function viewDeal() {
@@ -581,7 +640,7 @@
   }
 
   // ---------- บ้านนี้ ----------
-  async function loadDevices() { try { st.devices = await S.devices(); } catch (e) { st.devices = []; } if (st.view === 'home') render(); }
+  async function loadDevices() { try { st.devices = await S.devices(); } catch (e) { st.devices = []; } if (st.view === 'home') arrive(); }
   async function savePeople(p, msg) { try { await S.savePeople(p); toast(msg); return true; } catch (e) { toast(why(e), null, true); } }
   function openPerson(id) {
     const f = field('ชื่อ', h('input', { type: 'text', maxlength: 60, value: id ? nameOf(id) : '' })), save = h('button', { class: 'primary', type: 'submit' }, id ? 'บันทึก' : 'เพิ่มสมาชิก');

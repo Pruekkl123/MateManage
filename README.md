@@ -3,7 +3,7 @@
 มอบหมายงานให้คนในบ้านหรือทีม ติดตามว่าถึงไหน และเตือนก่อนถึงกำหนด
 © Just Studio, Partner with Kina Studio
 
-## อัปเดตเป็น 2.1.0 (แนบรูปกับงาน)
+## อัปเดตเป็น 2.0.2 (แนบรูปกับงาน)
 
 1. Firebase Console → Firestore Database → Rules → วางเนื้อหาทั้งไฟล์ `firestore.rules` ใหม่แทนของเดิม → Publish (เวอร์ชันที่ใช้อยู่ยังทำงานต่อได้ ไม่มีช่วงที่ระบบหยุด)
 2. merge branch `feat/secure-login-and-tasks` เข้า `main`

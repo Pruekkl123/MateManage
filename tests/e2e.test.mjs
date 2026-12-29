@@ -8,7 +8,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc, getDocs, setDoc, collection } from 'firebase/firestore';
 
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
-let env, srv, browser, sdkHits = 0, sdkDelay = 0;
+let env, srv, browser;
 const root = f => env.withSecurityRulesDisabled(c => f(c.firestore()));
 const PIC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const OLD = { code: '1234', members: 'หนึ่ง, สอง', tasks: [
@@ -22,7 +22,6 @@ before(async () => {
   await root(d => setDoc(doc(d, 'organizations', 'บ้านเดิม'), OLD));
   srv = http.createServer(async (q, r) => {
     const f = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\/$/, '/index.html');
-    if (f.endsWith('/firebase.js')) { sdkHits++; await new Promise(k => setTimeout(k, sdkDelay)); }
     try { const b = await readFile('..' + f); r.writeHead(200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); }
   }).listen(8123, '127.0.0.1');
   browser = await chromium.launch();
@@ -133,16 +132,15 @@ test('ข้อมูลเดิมย้ายครบ และต้นฉ�
   const q = await open(); await login(q, 'บ้านเดิม', '1234'); await q.getByText('Mate Code ไม่ถูกต้อง').waitFor();
 });
 
-test('ความเร็ว: หน้าแรกไม่รอ Firebase และครั้งต่อไปใช้ไฟล์ในเครื่อง', async () => {
-  const c = await browser.newContext({ bypassCSP: true, viewport: { width: 375, height: 812 } });
-  await c.addInitScript(() => { window.__MM_EMULATOR = true; });
-  const p = await c.newPage(); sdkDelay = 5000;
-  await p.goto('http://127.0.0.1:8123/'); await p.waitForSelector('#house', { timeout: 2500 });
-  const cached = () => p.evaluate(async () => (await (await caches.open('mm-static-1')).keys()).some(k => k.url.includes('firebase.js')));
-  for (let i = 0; !(await cached()); i++) { assert.ok(i < 100, 'SDK ไม่ถูกเก็บลงเครื่อง'); await p.waitForTimeout(200); }
-  sdkDelay = 0; const n = sdkHits; assert.ok(n > 0);
-  await p.reload(); await p.click('#house'); await p.waitForFunction(() => window.FB);
-  assert.equal(sdkHits, n);
+test('ไฟล์เดียว: รันได้ภายใต้ CSP จริง ไม่โหลดไฟล์อื่น และโค้ดแปลกปลอมรันไม่ได้', async () => {
+  const c = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const p = await c.newPage(), bad = [], asked = [];
+  p.on('console', m => { if (m.type() === 'error') bad.push(m.text()); }); p.on('pageerror', e => bad.push(String(e)));
+  p.on('request', r => { if (r.url().startsWith('http')) asked.push(new URL(r.url()).pathname); });
+  await p.goto('http://127.0.0.1:8123/'); await p.click('#house'); await p.waitForFunction(() => window.FB);
+  assert.deepEqual(bad, []); assert.deepEqual(asked.filter(x => x !== '/' && x !== '/sw.js'), []);
+  const ran = await p.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.HACK = 1'; document.head.append(s); return !!window.HACK; });
+  assert.equal(ran, false);
   await c.close();
 });
 test('บ้านที่มีงานเก่าเยอะ: งานค้างมาครบ งานเสร็จดึงเฉพาะล่าสุด', async () => {

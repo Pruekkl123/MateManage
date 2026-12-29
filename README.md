@@ -48,11 +48,13 @@ Revert การ merge แล้ววาง Rules เดิมคืน ข้�
 | `index.html` | ทั้งเว็บ: ดีไซน์ โค้ด รูป ฟอนต์ และ Firebase SDK 13.5.1 (มีหัวข้อคั่นแต่ละส่วน ส่วนท้ายไฟล์ไม่ต้องแก้) |
 | `sw.js` | แสดงการแจ้งเตือนบนมือถือ เบราว์เซอร์บังคับให้เป็นไฟล์แยก |
 | `firestore.rules` | กฎความปลอดภัย แก้แล้วต้อง Publish ใน Console เอง |
-| `tools/csp.mjs` | รันทุกครั้งหลังแก้ `index.html` |
+| `tools/csp.mjs` | อัพเดทลายนิ้วมือโค้ด GitHub รันให้เองเมื่อ `index.html` เปลี่ยน |
 | `tests/` | ทดสอบอัตโนมัติบน GitHub Actions |
 
 ### แก้ index.html แล้วต้องทำอะไร
-รัน `node tools/csp.mjs` ก่อน commit เสมอ เว็บอนุญาตเฉพาะโค้ดที่ลายนิ้วมือตรง ถ้าไม่รัน หน้าเว็บจะค้างที่ "กำลังเปิด MateManage" (GitHub Actions จะขึ้นกากบาทแดงเตือน)
+แก้ `index.html` แล้ว commit ได้เลย GitHub (`.github/workflows/csp.yml`) อัพเดทลายนิ้วมือโค้ดให้เอง แนะนำให้แก้ผ่าน PR แล้วรอ commit "Update CSP hashes" ก่อน merge ถ้าแก้ตรงใน `main` เว็บอาจเปิดไม่ได้ช่วงสั้น ๆ ระหว่างรอ
+
+ถ้าจะเปิดไฟล์ทดสอบในเครื่อง ให้รัน `node tools/csp.mjs` เองก่อน
 
 ฟอนต์ Noto Sans Thai และ Plus Jakarta Sans ใช้สัญญาอนุญาต SIL OFL 1.1
 

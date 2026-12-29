@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- แก้ดีไซน์หรือโค้ดแล้วต้องรัน: node tools/csp.mjs (ไม่งั้นเบราว์เซอร์จะไม่ยอมรันโค้ดที่แก้) -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/TAkUc1UNaD98UD7FM6Hj5JH/fkQIbqn2ZL+OY98ICA=' 'sha256-lbc49STR9PuOirfhQskNDVz6Na09SFyuWqwRMSFGWG8=' 'sha256-iRFNvSKcrTu2wipYRjLrNN1zotvDktyrO0nvlSniu+A='; style-src 'sha256-hEVKcleOlGs91ISpS8d+fwmnByOOQDyMqPpPB3nZnKE=' 'sha256-0Du1zDGdxRdCRhUYqaEIKgUzJxLXYdtDOeoWAWvEz60='; font-src data:; img-src data:; media-src data:; connect-src https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <!-- แก้แล้ว commit ได้เลย GitHub อัพเดทบรรทัด Content-Security-Policy ให้เอง (csp.yml) -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/TAkUc1UNaD98UD7FM6Hj5JH/fkQIbqn2ZL+OY98ICA=' 'sha256-r5+7B8beFpE3ShaLJ7zaHsvD2ugnRcXhcJWxIrYLMQg=' 'sha256-iRFNvSKcrTu2wipYRjLrNN1zotvDktyrO0nvlSniu+A='; style-src 'sha256-PGtuDETPxFLjkDasq5ruE/v2wWqPwnkajAL00agd2Xg=' 'sha256-0Du1zDGdxRdCRhUYqaEIKgUzJxLXYdtDOeoWAWvEz60='; font-src data:; img-src data:; media-src data:; connect-src https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#e4e3ff">
   <title>MateManage</title>
@@ -84,7 +84,7 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
 .primary.small { width: auto; min-height: 44px; font-size: 15px; border-radius: 13px; padding: 0 16px; }
 .primary:active, .fab:active, .ghost:active { transform: scale(.97); }
 .busy { opacity: .75; }
-.busy::after { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+.busy::after { content: ''; flex: none; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 .link { color: var(--accent); font-weight: 650; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
 .ghost, .danger { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 13px; font-weight: 650; font-size: 15px; background: rgba(255, 255, 255, .75); border: 1px solid var(--line); transition: background .2s, transform .16s; }
@@ -100,6 +100,10 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
 .bar i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--accent), var(--violet)); transform: scaleX(0); transform-origin: left; transition: transform .3s; }
 .who { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
 .who button { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 12px; border-radius: 16px; background: var(--solid); border: 1px solid var(--line); font-weight: 650; text-align: left; overflow-wrap: anywhere; transition: transform .2s var(--spring), border-color .2s; }
+.who button { position: relative; }
+/* ตอนเลือกชื่อ: วงโหลดหมุนรอบรูปหน้า ไม่เบียดชื่อ */
+.who .busy { opacity: 1; border-color: var(--accent); }
+.who .busy::after { position: absolute; left: 7px; top: calc(50% - 22px); width: 44px; height: 44px; color: var(--accent); }
 .face { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; flex: none; font-size: 15px; font-weight: 700; line-height: 1; color: hsl(var(--hue) 60% 32%); background: hsl(var(--hue) 85% 88%); box-shadow: 0 0 0 2px #fff; }
 footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; color: var(--ink-2); font-size: 13px; white-space: pre-wrap; }
 footer a, footer img { display: block; }
@@ -687,7 +691,7 @@ dd { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 /* MateManage — หน้าจอทั้งหมด (สร้างด้วย DOM ล้วน ไม่ใช้ innerHTML กับข้อมูลผู้ใช้) */
 (function () {
   'use strict';
-  const VERSION = '2.0.2', BUILD = '1229.1'; // เปลี่ยน BUILD ทุกครั้งที่ส่งขึ้น จะได้รู้ว่าเว็บจริงเป็นตัวไหน
+  const VERSION = '2.0.2', BUILD = '1229.2'; // เปลี่ยน BUILD ทุกครั้งที่ส่งขึ้น จะได้รู้ว่าเว็บจริงเป็นตัวไหน
   if (window.top !== window.self) { document.body.textContent = 'เปิด MateManage ในหน้าต่างของตัวเองเท่านั้น'; return; }
   const S = window.Store;
   const LOGO = document.querySelector('link[rel=icon]').href;
